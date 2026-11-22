@@ -1,6 +1,102 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "View weekly reviews": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View weekly reviews"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看每周回顾"
+          }
+        }
+      }
+    },
+    "Browse reflections and answers by week.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse reflections and answers by week."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按周查看当时的记录与回答"
+          }
+        }
+      }
+    },
+    "Write a freeform review": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write a freeform review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写自由回顾"
+          }
+        }
+      }
+    },
+    "Choose your own dates and what to write about.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose your own dates and what to write about."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自选时段，写下想回顾的事"
+          }
+        }
+      }
+    },
+    "Restore previous filters": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore previous filters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复之前的筛选"
+          }
+        }
+      }
+    },
+    "Show all tasks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示所有待办"
+          }
+        }
+      }
+    },
     "Daily tracking": {
       "localizations": {
         "en": {

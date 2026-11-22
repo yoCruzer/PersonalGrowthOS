@@ -38,19 +38,22 @@ struct LibraryView: View {
                 NavigationLink {
                     WeeklyReviewHistoryView()
                 } label: {
-                    Label("Weekly Reviews", systemImage: "calendar.badge.clock")
+                    ModuleEntryRow(title: String(localized: "View weekly reviews"),
+                                   subtitle: String(localized: "Browse reflections and answers by week."),
+                                   systemImage: "calendar.badge.clock")
                 }
                 .accessibilityIdentifier("library-weekly-reviews")
                 Button {
                     isCreatingReview = true
                 } label: {
-                    Label("New Review", systemImage: "text.book.closed")
+                    ModuleEntryRow(title: String(localized: "Write a freeform review"),
+                                   subtitle: String(localized: "Choose your own dates and what to write about."),
+                                   systemImage: "square.and.pencil")
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("library-new-review")
             } header: {
                 Text("Reflect")
-            } footer: {
-                Text("Create a manual reflection for a day, week, or another period you choose.")
             }
             Section {
                 destination(.inbox, count: entries.filter { $0.status == .inbox }.count)
@@ -192,7 +195,7 @@ private struct ReviewComposerView: View {
                     }
                 }
             }
-            .navigationTitle("New Review")
+            .navigationTitle("Write a freeform review")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -108,6 +108,7 @@ final class TodoReminderCoordinator {
     var savedImportantDayID: UUID?
     var savedTaskID: UUID?
     var savedFactID: UUID?
+    private(set) var transientSaveReceipt: UUID?
     func reportSavedTask(_ task: TodoTask, affectedOpenSuccessor: TodoTask? = nil) {
         savedFactID = task.id
         let candidate = task.state == .open ? task : affectedOpenSuccessor
@@ -116,6 +117,17 @@ final class TodoReminderCoordinator {
                   $0.id == task.id || (task.seriesID != nil && $0.seriesID == task.seriesID) else { return nil }
             return $0.id
         }
+        // Removing a date can leave an old device reminder awaiting cancellation.
+        transientSaveReceipt = savedTaskID == nil && task.remindAt == nil && status(for: task) == .none ? UUID() : nil
+    }
+    func dismissSavedFeedback() {
+        transientSaveReceipt = nil
+        savedTaskID = nil
+        savedFactID = nil
+    }
+    func expireSavedFeedback(_ receipt: UUID) {
+        guard transientSaveReceipt == receipt, !hasPendingCancellation else { return }
+        dismissSavedFeedback()
     }
     private(set) var statuses: [UUID: TodoReminderStatus] = [:]
     private(set) var importantDayStates: [UUID: ImportantDayReminderState] = [:]

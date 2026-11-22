@@ -3,6 +3,32 @@ import Network
 import UIKit
 
 final class AppLaunchSmokeTests: XCTestCase {
+    func testLibraryReviewActionsDescribeAndOpenDistinctDestinations() {
+        continueAfterFailure = false
+        for chinese in [true, false] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", chinese ? "(zh-Hans)" : "(en)",
+                                   "-AppleLocale", chinese ? "zh_CN" : "en_US"]
+            app.launch()
+            app.tabBars.buttons[chinese ? "资料库" : "Library"].tap()
+            let history = app.buttons["library-weekly-reviews"]
+            let write = app.buttons["library-new-review"]
+            XCTAssertTrue(history.label.contains(chinese ? "查看每周回顾" : "View weekly reviews"))
+            XCTAssertTrue(write.label.contains(chinese ? "写自由回顾" : "Write a freeform review"))
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = chinese ? "Library-review-actions-ZH" : "Library-review-actions-EN"
+            shot.lifetime = .keepAlways
+            add(shot)
+            history.tap()
+            XCTAssertTrue(app.navigationBars[chinese ? "每周回顾" : "Weekly Reviews"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.firstMatch.tap()
+            write.tap()
+            XCTAssertTrue(app.buttons["review-write"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.switches["review-include-period"].exists)
+            app.terminate()
+        }
+    }
+
     func testReviewAndEntryEditorProtectUnsavedWriting() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -640,6 +666,7 @@ final class AppLaunchSmokeTests: XCTestCase {
         app.buttons["todo-save"].tap()
         let view=app.buttons["todo-feedback-view-task"];XCTAssertTrue(view.waitForExistence(timeout:5));view.tap()
         XCTAssertTrue(app.buttons["todo-skip"].waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["todo-skip"].waitForNonExistence(timeout:9), "An expiring save notice must keep its open detail on screen")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@ AND label CONTAINS %@","Tuesday","Sunday")).firstMatch.exists)
         let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Usage-Todo-selected-weekdays-source-detail";shot.lifetime = .keepAlways;add(shot)
         app.buttons["todo-skip"].tap()
@@ -2850,6 +2877,12 @@ extension AppLaunchSmokeTests {
         let saved = XCTAttachment(screenshot: app.screenshot()); saved.name = "Continuous Todo saved feedback remains visible above keyboard"; saved.lifetime = .keepAlways; add(saved)
         title.typeText("Call home")
         app.buttons["todo-save"].tap()
+        let feedback = app.descendants(matching: .any)["todo-saved-reminder-feedback"].firstMatch
+        XCTAssertTrue(feedback.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(app.buttons["todo-feedback-view-task"].frame.height, 44)
+        XCTAssertFalse(app.staticTexts["todo-saved-reminder-status"].exists)
+        let notice = XCTAttachment(screenshot: app.screenshot())
+        notice.name = "Ordinary-todo-save"; notice.lifetime = .keepAlways; add(notice)
         app.buttons["today-todo-hub"].tap()
         XCTAssertEqual(app.buttons["todo-stat-open"].value as? String, "2")
         app.buttons["todo-stat-open"].tap()
@@ -2859,12 +2892,10 @@ extension AppLaunchSmokeTests {
         let taskRow = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ AND label == %@", "todo-row-", "Buy batteries"
         )).firstMatch
-        let feedback = app.descendants(matching: .any)["todo-saved-reminder-feedback"].firstMatch
-        XCTAssertTrue(feedback.exists)
-        XCTAssertLessThan(taskRow.frame.maxY, feedback.frame.minY)
+        XCTAssertTrue(feedback.waitForNonExistence(timeout: 12))
         XCTAssertTrue(taskRow.isHittable)
         let results = XCTAttachment(screenshot: app.screenshot())
-        results.name = "Open todos above save feedback"; results.lifetime = .keepAlways; add(results)
+        results.name = "Open todos after transient feedback"; results.lifetime = .keepAlways; add(results)
         taskRow.tap()
         app.buttons["todo-detail-toggle"].tap()
         XCTAssertTrue(app.staticTexts["Todo completed"].waitForExistence(timeout: 5))
@@ -3099,7 +3130,8 @@ extension AppLaunchSmokeTests {
         XCTAssertTrue(title.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Todo saved"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Notifications are disabled in iOS Settings."].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Open iOS Settings"].exists)
+        XCTAssertFalse(app.buttons["Open iOS Settings"].waitForNonExistence(timeout: 9))
+        XCTAssertTrue(app.buttons["Open iOS Settings"].isHittable)
         app.buttons["todo-reminder-feedback-dismiss"].tap()
         app.buttons["today-todo-hub"].tap(); app.buttons["todo-stat-open"].tap()
         XCTAssertTrue(app.staticTexts["Saved despite denial"].waitForExistence(timeout: 5))
@@ -3173,6 +3205,40 @@ extension AppLaunchSmokeTests {
 }
 
 extension AppLaunchSmokeTests {
+    func testTodoStatisticRestoresListStatusAndSearchAndEscapesEmptyResults() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-PGOSTodoFiltersTest",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.buttons["today-todo-hub"].tap()
+        app.buttons["todo-filter"].tap()
+        app.buttons["All Todos"].tap()
+        app.buttons["todo-status-filter"].tap()
+        app.buttons["Canceled"].tap()
+        app.buttons["todo-list-filter"].tap()
+        app.buttons["Filter List"].tap()
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("absent word\n")
+        XCTAssertTrue(app.buttons["todo-show-all"].waitForExistence(timeout: 5))
+        let open = app.buttons["todo-stat-open"]
+        for _ in 0..<5 where !open.isHittable { app.swipeDown() }
+        open.tap()
+        XCTAssertTrue(app.staticTexts["Undated unclassified"].waitForExistence(timeout: 5))
+        app.buttons["todo-restore-filters"].tap()
+        XCTAssertTrue(app.buttons["todo-status-filter"].label.contains("Canceled"))
+        XCTAssertTrue(app.buttons["todo-list-filter"].label.contains("Filter List"))
+        XCTAssertEqual(search.value as? String, "absent word")
+        let empty = XCTAttachment(screenshot: app.screenshot())
+        empty.name = "Restored-empty-selection"; empty.lifetime = .keepAlways; add(empty)
+        app.buttons["todo-show-all"].tap()
+        XCTAssertTrue(app.buttons["todo-status-filter"].label.contains("All States"))
+        XCTAssertTrue(app.buttons["todo-list-filter"].label.contains("All Lists"))
+        XCTAssertTrue(app.staticTexts["Filter Canceled"].exists)
+        XCTAssertTrue(app.staticTexts["Undated unclassified"].exists)
+    }
+
     func testAllTodoStatusFiltersCombineListSearchAndFourStatistics() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -3226,7 +3292,7 @@ extension AppLaunchSmokeTests {
             let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "todo-row-"))
             XCTAssertEqual(rows.count, count)
             XCTAssertFalse(app.buttons["todo-status-filter"].exists)
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.buttons["todo-restore-filters"].tap()
         }
         app.terminate(); app.launchArguments.removeAll { $0 == "-PGOSResetData" }; app.launch()
         app.buttons["today-todo-hub"].tap(); app.buttons["todo-filter"].tap(); app.buttons["All Todos"].tap()
