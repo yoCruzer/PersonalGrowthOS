@@ -41,6 +41,29 @@ final class AppLaunchSmokeTests: XCTestCase {
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
     }
 
+    func testTypingSearchAcrossTenThousandEntries() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-PGOSSearchTypingFixture",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        app.buttons["library-search-button"].tap()
+        let field = app.searchFields.firstMatch
+        field.tap()
+        for suffix in ["amber", "azure", "amber"] {
+            let start = ProcessInfo.processInfo.systemUptime
+            field.typeText("walk " + suffix)
+            let row = app.staticTexts["Walk " + suffix]
+            if !row.exists { XCTAssertTrue(row.waitForExistence(timeout: 8)) }
+            print("SEARCH_TYPING_10000 \(suffix) seconds=\(ProcessInfo.processInfo.systemUptime - start)")
+            let other = suffix == "amber" ? "azure" : "amber"
+            XCTAssertFalse(app.staticTexts["Walk " + other].exists)
+            field.buttons.firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["Search Your Library"].waitForExistence(timeout: 5))
+        }
+    }
+
     func testInlineTagAndTimelineSearchThenConfirmTagDeletion() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -343,6 +366,7 @@ final class AppLaunchSmokeTests: XCTestCase {
         let summary=app.staticTexts["todo-repeat-summary"];reveal(summary)
         let weekdays=XCTAttachment(screenshot:app.screenshot());weekdays.name="Usage-Chinese-Dark-maxAX-weekdays";weekdays.lifetime = .keepAlways;add(weekdays)
         XCTAssertTrue(app.buttons["todo-save"].isHittable);app.buttons["取消"].tap()
+        app.alerts.buttons["放弃"].tap()
     }
 
     func testUsageMixedTodayAndGrowthDefaultAndChineseMaximumText() {
@@ -449,6 +473,7 @@ final class AppLaunchSmokeTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Add Todo"].exists)
         XCTAssertEqual(title.value as? String,"Synthetic editor draft survives queued intent")
         app.buttons["Cancel"].tap()
+        app.alerts.buttons["Discard"].tap()
         let pending=app.buttons["todo-pending-route"];XCTAssertTrue(pending.waitForExistence(timeout:5));pending.tap()
         XCTAssertTrue(app.staticTexts["Synthetic long elapsed reminder"].firstMatch.waitForExistence(timeout:5));app.buttons["Done"].tap()
         app.tabBars.buttons["Record"].tap();XCTAssertEqual(body.value as? String,"Synthetic Record draft survives Todo intent")
@@ -655,8 +680,14 @@ final class AppLaunchSmokeTests: XCTestCase {
         for _ in 0..<4 where !app.buttons["todo-repeat"].isHittable { app.swipeUp() }
         app.buttons["todo-repeat"].tap(); app.buttons["Every Week"].tap()
         func openLists() {
-            for _ in 0..<5 where !app.buttons["todo-editor-list"].isHittable { app.swipeDown() }
-            app.buttons["todo-editor-list"].tap()
+            let list = app.buttons["todo-editor-list"]
+            let header = app.navigationBars["Add Todo"]
+            for _ in 0..<5 {
+                if list.isHittable && list.frame.midY > header.frame.maxY && list.frame.midY < app.frame.maxY - 80 { break }
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.35))
+                    .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.8)))
+            }
+            list.tap()
             XCTAssertTrue(app.buttons["todo-editor-new-list"].waitForExistence(timeout: 5))
         }
         openLists(); app.buttons["todo-editor-new-list"].tap()
@@ -2697,6 +2728,57 @@ extension AppLaunchSmokeTests {
 }
 
 extension AppLaunchSmokeTests {
+    func testTodoExitProtectsWritingAndResetsAfterSaveAndAddAnother() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let add = app.buttons["today-todo-add"]
+        add.tap()
+        let editor = app.navigationBars["Add Todo"]
+        let cancel = editor.buttons["Cancel"]
+        cancel.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        add.tap()
+        let title = app.descendants(matching: .any)["todo-title"]
+        title.typeText("Keep this task")
+        cancel.tap()
+        app.alerts.buttons["Keep Editing"].tap()
+        editor.swipeDown()
+        XCTAssertEqual(title.value as? String, "Keep this task")
+        app.buttons["todo-save-another"].tap()
+        XCTAssertTrue(app.staticTexts["todo-saved-another"].waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        add.tap()
+        title.typeText("Discard this task")
+        cancel.tap()
+        app.alerts.buttons["Discard"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        app.buttons["today-todo-hub"].tap()
+        XCTAssertEqual(app.buttons["todo-stat-open"].value as? String, "1")
+        app.buttons["todo-stat-open"].tap()
+        XCTAssertTrue(app.staticTexts["Keep this task"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Discard this task"].exists)
+        app.staticTexts["Keep this task"].tap()
+        let edit = app.buttons["todo-edit"]
+        for _ in 0..<5 where !edit.isHittable { app.swipeUp() }
+        edit.tap()
+        let existing = app.navigationBars["Edit Todo"]
+        let important = app.switches["todo-important"].switches.firstMatch
+        important.tap()
+        important.tap()
+        existing.buttons["Cancel"].tap()
+        XCTAssertTrue(existing.waitForNonExistence(timeout: 5))
+        edit.tap()
+        title.typeText(" changed")
+        existing.buttons["Cancel"].tap()
+        app.alerts.buttons["Discard"].tap()
+        XCTAssertTrue(existing.waitForNonExistence(timeout: 5))
+        edit.tap()
+        XCTAssertEqual(title.value as? String, "Keep this task")
+    }
+
     func testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -2763,6 +2845,10 @@ extension AppLaunchSmokeTests {
         app.buttons["entry-actions"].tap()
         app.buttons["entry-create-todo"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["todo-title"].waitForExistence(timeout: 5))
+        app.navigationBars["Add Todo"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Add Todo"].waitForNonExistence(timeout: 5))
+        app.buttons["entry-actions"].tap()
+        app.buttons["entry-create-todo"].tap()
         app.buttons["todo-save"].tap()
         XCTAssertTrue(app.staticTexts["Original entry for action"].exists)
         app.tabBars.buttons["Today"].tap()

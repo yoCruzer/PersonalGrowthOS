@@ -412,13 +412,12 @@ final class TagLinkService {
     }
 }
 
-struct EntryFollowUpMatch {
+struct EntryFollowUpMatch: Sendable {
     let id: UUID
     let snippet: String
 
-    init(followUp: EntryFollowUp, query: String) {
-        id = followUp.id
-        let text = followUp.body
+    init(id: UUID, text: String, query: String) {
+        self.id = id
         let range = text.range(of: query.trimmingCharacters(in: .whitespacesAndNewlines), options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])
         let hit = range?.lowerBound ?? text.startIndex
         let start = text.index(hit, offsetBy: -45, limitedBy: text.startIndex) ?? text.startIndex
@@ -458,89 +457,145 @@ struct LocalSearchResults {
     }
 }
 
+/// The search sheet keeps this value-only index in memory until a save or navigation refresh.
+private struct LocalSearchIndex {
+    enum Section: Hashable, Sendable { case entry, tag, habit, goal, week, todo, day }
+
+    private struct Document {
+        let section: Section
+        let id: UUID
+        let fields: [String]
+
+        init(_ section: Section, _ id: UUID, _ fields: [String?]) throws {
+            try Task.checkCancellation()
+            self.section = section
+            self.id = id
+            self.fields = fields.compactMap { $0 }.map(TextSearchNormalizer.normalize)
+        }
+    }
+    private struct FollowUp {
+        let entryID: UUID
+        let id: UUID
+        let body: String
+        let normalized: String
+    }
+    private let documents: [Document]
+    private let followUps: [FollowUp]
+
+    init(context: ModelContext) throws {
+        var sources: [UUID: [String?]] = [:]
+        for record in try context.fetch(FetchDescriptor<EntryExternalSource>()) {
+            try Task.checkCancellation()
+            guard let source = record.source else { continue }
+            sources[record.entryID, default: []] += [source.url, source.canonicalURL, source.title, source.siteName, CaptureSource.webURL(source.url)?.host]
+        }
+        followUps = try context.fetch(FetchDescriptor<EntryFollowUp>(sortBy: [
+            SortDescriptor(\.createdAt), SortDescriptor(\.id)
+        ])).map {
+            try Task.checkCancellation()
+            return FollowUp(entryID: $0.entryID, id: $0.id, body: $0.body, normalized: TextSearchNormalizer.normalize($0.body))
+        }
+        var rows = try context.fetch(FetchDescriptor<Entry>(sortBy: [
+            SortDescriptor(\.occurredAt, order: .reverse), SortDescriptor(\.createdAt, order: .reverse), SortDescriptor(\.id)
+        ])).map { try Document(.entry, $0.id, [$0.title, $0.body] + (sources[$0.id] ?? [])) }
+        rows += try context.fetch(FetchDescriptor<Tag>(sortBy: [SortDescriptor(\.normalizedName), SortDescriptor(\.id)]))
+            .map { try Document(.tag, $0.id, [$0.normalizedName, $0.displayName]) }
+        rows += try context.fetch(FetchDescriptor<Habit>(sortBy: [SortDescriptor(\.normalizedName), SortDescriptor(\.id)]))
+            .map { try Document(.habit, $0.id, [$0.normalizedName, $0.name]) }
+        rows += try context.fetch(FetchDescriptor<Goal>(sortBy: [SortDescriptor(\.normalizedTitle), SortDescriptor(\.id)]))
+            .map { try Document(.goal, $0.id, [$0.normalizedTitle, $0.title]) }
+        rows += try context.fetch(FetchDescriptor<WeeklyReview>(sortBy: [SortDescriptor(\.periodStart, order: .reverse), SortDescriptor(\.id)]))
+            .map { try Document(.week, $0.id, [$0.rememberedText, $0.improvementText, $0.nextStepText, $0.focusText]) }
+        rows += try TodoQuery.sorted(context.fetch(FetchDescriptor<TodoTask>()))
+            .map { try Document(.todo, $0.id, [$0.title + "\n" + $0.notes]) }
+        rows += try context.fetch(FetchDescriptor<ImportantDay>(sortBy: [SortDescriptor(\.title), SortDescriptor(\.id)]))
+            .map { try Document(.day, $0.id, [$0.title + "\n" + $0.notes]) }
+        documents = rows
+    }
+
+    func matches(_ query: String) throws -> LocalSearchMatches {
+        let term = TextSearchNormalizer.normalize(query)
+        var hits = LocalSearchMatches()
+        guard !term.isEmpty else { return hits }
+        for note in followUps {
+            try Task.checkCancellation()
+            if hits.followUps[note.entryID] == nil, note.normalized.contains(term) {
+                hits.followUps[note.entryID] = EntryFollowUpMatch(id: note.id, text: note.body, query: query)
+            }
+        }
+        for row in documents {
+            try Task.checkCancellation()
+            if row.fields.contains(where: { $0.contains(term) }) || (row.section == .entry && hits.followUps[row.id] != nil) {
+                hits.ids[row.section, default: []].append(row.id)
+            }
+        }
+        return hits
+    }
+}
+
+struct LocalSearchMatches: Sendable {
+    fileprivate var ids: [LocalSearchIndex.Section: [UUID]] = [:]
+    fileprivate var followUps: [UUID: EntryFollowUpMatch] = [:]
+
+    @MainActor func resolve(in context: ModelContext) throws -> LocalSearchResults {
+        // A row can disappear after the worker captured its ID. Fetch live rows and keep the original order.
+        func load<T: PersistentModel>(_ section: LocalSearchIndex.Section, _ key: KeyPath<T, UUID>,
+                                      _ predicate: ([UUID]) -> Predicate<T>) throws -> [T] {
+            let matches = ids[section] ?? []
+            var values: [T] = []
+            for start in stride(from: 0, to: matches.count, by: 400) {
+                try Task.checkCancellation()
+                let batch = Array(matches[start..<min(start + 400, matches.count)])
+                let rows = try context.fetch(FetchDescriptor<T>(predicate: predicate(batch)))
+                let byID = Dictionary(rows.map { ($0[keyPath: key], $0) }, uniquingKeysWith: { first, _ in first })
+                values.append(contentsOf: batch.compactMap { byID[$0] })
+            }
+            return values
+        }
+        return try LocalSearchResults(
+            entries: load(.entry, \Entry.id) { batch in #Predicate { batch.contains($0.id) } },
+            tags: load(.tag, \Tag.id) { batch in #Predicate { batch.contains($0.id) } },
+            habits: load(.habit, \Habit.id) { batch in #Predicate { batch.contains($0.id) } },
+            goals: load(.goal, \Goal.id) { batch in #Predicate { batch.contains($0.id) } },
+            weeklyReviews: load(.week, \WeeklyReview.id) { batch in #Predicate { batch.contains($0.id) } },
+            todos: load(.todo, \TodoTask.id) { batch in #Predicate { batch.contains($0.id) } },
+            importantDays: load(.day, \ImportantDay.id) { batch in #Predicate { batch.contains($0.id) } },
+            followUpMatches: followUps
+        )
+    }
+}
+
+actor LocalSearchSession {
+    private var cache: (container: ModelContainer, revision: Int, index: LocalSearchIndex)?
+
+    private func currentIndex(container: ModelContainer, revision: Int) throws -> LocalSearchIndex {
+        try Task.checkCancellation()
+        if let cache, cache.container === container, cache.revision == revision { return cache.index }
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        let index = try LocalSearchIndex(context: context)
+        try Task.checkCancellation()
+        cache = (container, revision, index)
+        return index
+    }
+
+    func prepare(container: ModelContainer, revision: Int) throws {
+        _ = try currentIndex(container: container, revision: revision)
+    }
+
+    func search(_ query: String, container: ModelContainer, revision: Int) throws -> LocalSearchMatches {
+        try currentIndex(container: container, revision: revision).matches(query)
+    }
+}
+
 @MainActor
 final class LocalSearchService {
     private let context: ModelContext
-
-    init(context: ModelContext) {
-        self.context = context
-    }
+    init(context: ModelContext) { self.context = context }
 
     func search(_ query: String) throws -> LocalSearchResults {
-        let normalizedQuery = TextSearchNormalizer.normalize(query)
-        guard !normalizedQuery.isEmpty else {
-            return LocalSearchResults(entries: [], tags: [])
-        }
-        let matchingThoughts = try context.fetch(FetchDescriptor<EntryFollowUp>(sortBy: [
-            SortDescriptor(\EntryFollowUp.createdAt), SortDescriptor(\EntryFollowUp.id)
-        ])).filter { TextSearchNormalizer.normalize($0.body).contains(normalizedQuery) }
-        let matches = Dictionary(matchingThoughts.map { ($0.entryID, EntryFollowUpMatch(followUp: $0, query: query)) }, uniquingKeysWith: { first, _ in first })
-        let sourceMatches = Set(try context.fetch(FetchDescriptor<EntryExternalSource>()).compactMap { record -> UUID? in
-            guard let source = record.source else { return nil }
-            return [source.url, source.canonicalURL, source.title, source.siteName,
-                    CaptureSource.webURL(source.url)?.host]
-                .compactMap { $0 }
-                .contains { TextSearchNormalizer.normalize($0).contains(normalizedQuery) } ? record.entryID : nil
-        })
-        let entries = try context.fetch(FetchDescriptor<Entry>(sortBy: [
-            SortDescriptor(\Entry.occurredAt, order: .reverse),
-            SortDescriptor(\Entry.createdAt, order: .reverse),
-            SortDescriptor(\Entry.id, order: .forward)
-        ])).filter { entry in
-            [entry.title, entry.body]
-                .compactMap { $0 }
-                .contains { TextSearchNormalizer.normalize($0).contains(normalizedQuery) }
-                || matches[entry.id] != nil
-                || sourceMatches.contains(entry.id)
-        }
-        let tags = try context.fetch(FetchDescriptor<Tag>(sortBy: [
-            SortDescriptor(\Tag.normalizedName, order: .forward),
-            SortDescriptor(\Tag.id, order: .forward)
-        ])).filter { tag in
-            tag.normalizedName.contains(normalizedQuery)
-                || TextSearchNormalizer.normalize(tag.displayName).contains(normalizedQuery)
-        }
-        let habits = try context.fetch(FetchDescriptor<Habit>(sortBy: [
-            SortDescriptor(\Habit.normalizedName, order: .forward),
-            SortDescriptor(\Habit.id, order: .forward)
-        ])).filter { habit in
-            habit.normalizedName.contains(normalizedQuery)
-                || TextSearchNormalizer.normalize(habit.name).contains(normalizedQuery)
-        }
-        let goals = try context.fetch(FetchDescriptor<Goal>(sortBy: [
-            SortDescriptor(\Goal.normalizedTitle, order: .forward),
-            SortDescriptor(\Goal.id, order: .forward)
-        ])).filter { goal in
-            goal.normalizedTitle.contains(normalizedQuery)
-                || TextSearchNormalizer.normalize(goal.title).contains(normalizedQuery)
-        }
-        let weeklyReviews = try context.fetch(FetchDescriptor<WeeklyReview>(sortBy: [
-            SortDescriptor(\WeeklyReview.periodStart, order: .reverse),
-            SortDescriptor(\WeeklyReview.id, order: .forward)
-        ])).filter { review in
-            [
-                review.rememberedText,
-                review.improvementText,
-                review.nextStepText,
-                review.focusText
-            ]
-            .compactMap { $0 }
-            .contains { TextSearchNormalizer.normalize($0).contains(normalizedQuery) }
-        }
-        return LocalSearchResults(
-            entries: entries,
-            tags: tags,
-            habits: habits,
-            goals: goals,
-            weeklyReviews: weeklyReviews,
-            todos: TodoQuery.sorted(try context.fetch(FetchDescriptor<TodoTask>()).filter {
-                TextSearchNormalizer.normalize($0.title + "\n" + $0.notes).contains(normalizedQuery)
-            }),
-            importantDays: try context.fetch(FetchDescriptor<ImportantDay>(sortBy: [SortDescriptor(\ImportantDay.title), SortDescriptor(\ImportantDay.id)])).filter {
-                TextSearchNormalizer.normalize($0.title + "\n" + $0.notes).contains(normalizedQuery)
-            },
-            followUpMatches: matches
-        )
+        guard !TextSearchNormalizer.normalize(query).isEmpty else { return LocalSearchResults() }
+        return try LocalSearchIndex(context: context).matches(query).resolve(in: context)
     }
 }
 

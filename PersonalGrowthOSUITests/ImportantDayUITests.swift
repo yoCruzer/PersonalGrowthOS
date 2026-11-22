@@ -118,6 +118,9 @@ final class ImportantDayUITests: XCTestCase {
         let create = app.buttons["entry-create-important-day"]; scrollTo(create, app: app); create.tap()
         XCTAssertTrue(app.textFields["important-day-title"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["important-day-save"].isEnabled)
+        app.navigationBars["Add Important Day"].buttons["Cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Add Important Day"].waitForNonExistence(timeout: 5))
+        create.tap()
         let confirm = app.switches["important-day-confirm-occurrence"]; scrollTo(confirm, app: app); confirm.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(confirm.value as? String, "1")
         XCTAssertTrue(app.buttons["important-day-save"].isEnabled)
@@ -142,6 +145,7 @@ final class ImportantDayUITests: XCTestCase {
         XCTAssertTrue(title.exists); XCTAssertEqual(title.value as? String, "Unfinished day editor")
         XCTAssertFalse(app.staticTexts["Day unavailable"].exists)
         app.buttons["Cancel"].firstMatch.tap()
+        app.alerts.buttons["Discard"].tap()
         let pending = app.buttons["important-day-pending-route"]
         XCTAssertTrue(pending.waitForExistence(timeout: 5)); pending.tap()
         XCTAssertTrue(app.staticTexts["Day unavailable"].waitForExistence(timeout: 5))

@@ -193,6 +193,8 @@ struct TodoEditorView: View {
     @Environment(TodoReminderCoordinator.self) private var reminders
     @Query(sort: \TodoList.createdAt) private var lists: [TodoList]
     @State private var draft = TodoDraft()
+    @State private var initialDraft = TodoDraft()
+    @State private var confirmsDiscard = false
     @State private var editingBaseline: TodoTaskTransfer?
     @State private var submissionID = UUID()
     @State private var loaded = false
@@ -203,6 +205,8 @@ struct TodoEditorView: View {
     @State private var referenceDate=Date()
     private enum Field: Hashable { case title, notes }
     @FocusState private var focusedField: Field?
+    private var hasUnsavedChanges: Bool { draft != initialDraft || futureSeries }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -286,7 +290,9 @@ struct TodoEditorView: View {
             .safeAreaInset(edge: .top) { TodoReminderFeedbackView() }
             .navigationTitle(task == nil ? String(localized: "Add Todo") : String(localized: "Edit Todo"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") {
+                    if hasUnsavedChanges { confirmsDiscard = true } else { dismiss() }
+                } }
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-PGOSUITesting"),ProcessInfo.processInfo.arguments.contains("-PGOSUsageTodoRouteTest") {
                     ToolbarItem(placement:.bottomBar) {
@@ -320,6 +326,7 @@ struct TodoEditorView: View {
                     draft.title = sourceEntry.title ?? sourceEntry.body?.components(separatedBy: .newlines).first ?? ""
                     draft.notes = sourceEntry.body ?? ""
                 }
+                initialDraft = draft
                 focusedField = .title
                 #if DEBUG
                 TodoEditorInteractionProbe.loaded?(draft,{applyFuture in
@@ -332,8 +339,14 @@ struct TodoEditorView: View {
             .sheet(isPresented: $selectingList) { TodoListSelectionView(selection: $draft.listID) }
             .onChange(of: lists.map(\.id)) { _, ids in
                 if let selected = draft.listID, !ids.contains(selected) { draft.listID = nil }
+                if let original = initialDraft.listID, !ids.contains(original) { initialDraft.listID = nil }
             }
             .environment(\.calendar, WeeklyReviewCalendarPolicy.calendar())
+        }
+        .interactiveDismissDisabled(hasUnsavedChanges)
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
     }
     private func dayEnabled(_ path: WritableKeyPath<TodoDraft, String?>) -> Binding<Bool> {
@@ -365,7 +378,13 @@ struct TodoEditorView: View {
             let ask=draft.remindAt != nil
             Task {await reminders.reconcile(context:context,requestPermission:ask && channel == .notification,requestAlarmPermission:ask && channel == .alarm)}
             error = nil
-            if another { let selectedList = draft.listID; draft = TodoDraft(listID: selectedList); submissionID = UUID(); savedNotice = true; focusedField = .title }
+            if another {
+                draft = TodoDraft(listID: draft.listID)
+                initialDraft = draft
+                submissionID = UUID()
+                savedNotice = true
+                focusedField = .title
+            }
             else { focusedField = nil; onSaved(id) }
         } catch { self.error = error.localizedDescription }
     }

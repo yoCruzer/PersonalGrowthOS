@@ -1,3 +1,7 @@
+## 2026-11-22 第二批体验优化
+
+Owner 批准推送 `yoCruzer/PersonalGrowthOS` 的 `codex/suixinlog-ux-20261122`，首轮 CI 通过后依次处理退出保护和搜索响应。待办、重要日子和共用搜索的复现、修改、验证边界见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。设置页“快速记录”按 Owner 决定保留。后续候选按报告继续排序；本批交接为指定分支及其 CI。
+
 ## 2026-11-22 随心log Build 23 体验优化交接
 
 本轮起点为 TestFlight 1.0.1（23）对应的 `3be8223`。本批交付为本地分支 `codex/suixinlog-ux-20261122` 的[问题优先级、前后截图及走查记录](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。下一批优先把有改动才确认的退出保护延伸到待办与重要日子，然后验证大库搜索的键盘输入延迟。成长页分组、图片缩放与回顾入口文案的验收任务已列入报告。设置页“快速记录”为精简候选，任何入口或功能删除均须先由 Owner 确认。真机签名包、VoiceOver、系统交付和双设备项按 Owner 选择保留为 NOT_RUN。

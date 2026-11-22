@@ -632,6 +632,49 @@ final class OrganizationSearchTests: XCTestCase {
         }
     }
 
+    func testSearchSessionRefreshAndDeletionBetweenMatchAndDisplay() async throws {
+        let container = try PersistenceContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let earlier = Entry(body: "ＦＯＣＵＳ", createdAt: Date(timeIntervalSince1970: 1))
+        let later = Entry(body: "focus", createdAt: Date(timeIntervalSince1970: 2))
+        context.insert(earlier)
+        context.insert(later)
+        try context.save()
+        let session = LocalSearchSession()
+        let original = try await session.search("focus", container: container, revision: 0)
+        XCTAssertEqual(try original.resolve(in: context).entries.map(\.id), [later.id, earlier.id])
+        context.delete(later)
+        earlier.body = "another topic"
+        try context.save()
+        XCTAssertEqual(try original.resolve(in: context).entries.map(\.id), [earlier.id])
+        let removed = try await session.search("focus", container: container, revision: 1)
+        XCTAssertTrue(try removed.resolve(in: context).entries.isEmpty)
+        let updated = try await session.search("another", container: container, revision: 1)
+        XCTAssertEqual(try updated.resolve(in: context).entries.map(\.id), [earlier.id])
+    }
+
+    func testPreparedSearchWithTenThousandChineseEntries() async throws {
+        let container = try PersistenceContainerFactory.makeInMemory()
+        let context = container.mainContext
+        for index in 0..<10_000 {
+            let topic = index.isMultiple(of: 100) ? "摄影" : "阅读"
+            context.insert(Entry(body: "第\(index)天，晚上散步后想记住一件小事。今天的主题是\(topic)，希望下次回顾时想起。",
+                                 createdAt: Date(timeIntervalSince1970: Double(index))))
+            if index % 1_000 == 999 { try context.save() }
+        }
+        let session = LocalSearchSession()
+        let clock = ContinuousClock()
+        let prepareStart = clock.now
+        try await session.prepare(container: container, revision: 0)
+        print("SEARCH_10000_PREPARE \(prepareStart.duration(to: clock.now))")
+        for (query, expected) in [("摄", 100), ("摄影", 100), ("不存在的词", 0), ("摄影", 100)] {
+            let start = clock.now
+            let hits = try await session.search(query, container: container, revision: 0)
+            XCTAssertEqual(try hits.resolve(in: context).entries.count, expected)
+            print("SEARCH_10000_RESULTS \(query) \(start.duration(to: clock.now))")
+        }
+    }
+
     func testRepresentativeSearchFixtureMeetsSimulatorThreshold() throws {
         let container = try PersistenceContainerFactory.makeInMemory()
         let context = container.mainContext

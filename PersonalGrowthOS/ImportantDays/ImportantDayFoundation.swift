@@ -95,7 +95,7 @@ final class ImportantDayCover {
     }
 }
 
-struct ImportantDayDraft {
+struct ImportantDayDraft: Equatable {
     var title = ""
     var notes = ""
     var rule = ImportantDayDateRule()

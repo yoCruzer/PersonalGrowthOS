@@ -1,3 +1,7 @@
+## 2026-11-22 退出保护与搜索响应
+
+首轮提交 `7c38b03` 已通过[独立 iOS 回归](https://github.com/yoCruzer/PersonalGrowthOS/actions/runs/44973833056)。第二批在同一分支补齐待办及重要日子的退出保护，时间线和资料库搜索共用会话内后台索引。新建、预填、已有项目、连续新增、编辑后返回以及万条合成记录的验证见[本轮体验记录](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。设置页快速记录保留。
+
 ## 2026-11-22 随心log 1.0.1（23）体验审查
 
 发行标签对应 `3be8223`，Owner 选择发行源码模拟器作为本轮起点。本地分支 `codex/suixinlog-ux-20261122` 的产品提交为 `b7f67de`、`04ce3ea`。五个主标签及相关设置、模块、恢复和分享路径的发现与截图见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。本批修复 4 项 P1、6 项 P2，包含财务遮挡后屏外无障碍金额残留、误退丢稿、标签删除确认、待办行被反馈挡住。测试使用合成库，单测包含 32 MB 隔离卷。各运行及具体局限见[验证记录](Evidence/ExperienceBuild23/runs.json)。
