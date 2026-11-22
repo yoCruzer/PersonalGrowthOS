@@ -160,6 +160,40 @@ final class AppLaunchSmokeTests: XCTestCase {
         tagShot.name = "Candidate Chinese entry tags"; tagShot.lifetime = .keepAlways; add(tagShot)
     }
 
+    func testGrowthDestinationsOpenWithOneTap() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-PGOSAppStoreDemo",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        for (id, title) in [("sleep", "睡眠与作息"), ("quiet-wins", "成长回顾"), ("net-worth", "家庭净资产"),
+                            ("habits", "习惯"), ("weight", "体重"), ("goals", "目标与标记"),
+                            ("important-days", "重要日子"), ("investment", "时间投入")] {
+            app.launch()
+            app.tabBars.buttons["成长"].tap()
+            let row = app.buttons["growth-" + id]
+            var swipes = 0
+            while swipes < 6 {
+                if row.isHittable, row.frame.midY < app.tabBars.firstMatch.frame.minY - 8 { break }
+                app.swipeUp()
+                swipes += 1
+            }
+            if id == "sleep" {
+                let shot = XCTAttachment(screenshot: app.screenshot())
+                shot.name = "Growth entrance"
+                shot.lifetime = .keepAlways
+                add(shot)
+            }
+            if let group = ["habits": "日常记录", "quiet-wins": "回顾与盘点", "goals": "目标与里程碑"][id] {
+                XCTAssertTrue(app.staticTexts[group].exists, group)
+            }
+            print("Growth task \(id) swipes=\(swipes)")
+            XCTAssertTrue(row.isHittable)
+            row.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5), title)
+            app.terminate()
+        }
+    }
+
     func testChinesePhotoPositionAndFullscreenReturn() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -175,9 +209,27 @@ final class AppLaunchSmokeTests: XCTestCase {
         let close = app.buttons["entry-photo-preview-close"]
         XCTAssertTrue(close.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertGreaterThanOrEqual(close.frame.height, 44)
+        let zoom = app.descendants(matching: .any)["entry-photo-zoom"].firstMatch
+        XCTAssertTrue(zoom.waitForExistence(timeout: 5))
+        let fit = zoom.value as? String
+        XCTAssertNotNil(fit)
+        zoom.pinch(withScale: 2.6, velocity: 1.5)
+        XCTAssertNotEqual(zoom.value as? String, fit)
+        let beforeDrag = zoom.screenshot().pngRepresentation
+        zoom.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.53)).press(forDuration: 0.1,
+            thenDragTo: zoom.coordinate(withNormalizedOffset: CGVector(dx: 0.28, dy: 0.53)))
+        XCTAssertNotEqual(zoom.screenshot().pngRepresentation, beforeDrag, "Dragging should reveal different pixels")
+        zoom.doubleTap()
+        XCTAssertEqual(zoom.value as? String, fit)
+        zoom.doubleTap()
+        XCTAssertNotEqual(zoom.value as? String, fit)
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertTrue(photo.isHittable)
+        photo.tap()
+        XCTAssertTrue(zoom.waitForExistence(timeout: 5))
+        XCTAssertEqual(zoom.value as? String, fit)
+        close.tap()
     }
 
     func testAppStoreScreenshotsAndOfflinePolicies() {
@@ -394,7 +446,7 @@ final class AppLaunchSmokeTests: XCTestCase {
                 let top=app.navigationBars.firstMatch.frame.maxY+8
                 let bottom=app.tabBars.firstMatch.frame.minY-56
                 if goalRow.exists,goalRow.frame.minY >= top,goalRow.frame.maxY <= bottom {break}
-                if !goalRow.exists || goalRow.frame.minY < top {
+                if goalRow.exists && goalRow.frame.minY < top {
                     app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.45)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.55)),withVelocity:.slow,thenHoldForDuration:0.2)
                 } else {
                     app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.55)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.45)),withVelocity:.slow,thenHoldForDuration:0.2)
@@ -412,7 +464,7 @@ final class AppLaunchSmokeTests: XCTestCase {
             let addGoal=app.buttons["add-goal"];for _ in 0..<12 where !addGoal.isHittable {app.swipeUp()};addGoal.tap()
             app.navigationBars.buttons.firstMatch.tap()
             for _ in 0..<12 where !app.buttons["growth-habits"].isHittable {app.swipeDown()}
-            for id in ["growth-habits","growth-goals","growth-weight","growth-sleep","growth-investment","growth-important-days","growth-quiet-wins"] {
+            for id in ["growth-habits","growth-weight","growth-sleep","growth-investment","growth-quiet-wins","growth-net-worth","growth-goals","growth-important-days"] {
                 let row=app.buttons[id]
                 for _ in 0..<12 where !row.isHittable {app.swipeUp()}
                 XCTAssertTrue(row.isHittable,app.debugDescription);XCTAssertGreaterThanOrEqual(row.frame.height,44);shot(id)
@@ -900,6 +952,7 @@ final class AppLaunchSmokeTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Record"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.tabBars.buttons["Record"].isHittable)
         app.tabBars.buttons["Growth"].tap()
+        readabilityReveal(app.buttons["growth-goals"], app)
         XCTAssertTrue(app.buttons["growth-goals"].isHittable)
         app.tabBars.buttons["Library"].tap()
         XCTAssertTrue(app.buttons["library-all-entries"].isHittable)

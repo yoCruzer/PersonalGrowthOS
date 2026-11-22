@@ -1,3 +1,7 @@
+## 2026-11-22 照片预览与成长页入口
+
+按 Owner 指定顺序完成全屏照片手势与成长页入口分组，交付分支为 `codex/suixinlog-ux-20261122`。本批交接以指定分支的独立 CI 为准。设置“快速记录”和现有八个成长模块保留。下一候选为资料库两种回顾的入口文案。详见[优先级与验证记录](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。
+
 ## 2026-11-22 第二批体验优化
 
 Owner 批准推送 `yoCruzer/PersonalGrowthOS` 的 `codex/suixinlog-ux-20261122`，首轮 CI 通过后依次处理退出保护和搜索响应。待办、重要日子和共用搜索的复现、修改、验证边界见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。设置页“快速记录”按 Owner 决定保留。后续候选按报告继续排序；本批交接为指定分支及其 CI。

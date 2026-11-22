@@ -1686,11 +1686,7 @@ private struct EntryImagePreview: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            Image(uiImage: image ?? fallbackImage)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .padding()
-                .accessibilityLabel("Large photo")
+            ZoomablePhoto(image: image ?? fallbackImage)
         }
         .overlay(alignment: .topTrailing) {
             Button { dismiss() } label: {
@@ -1707,9 +1703,118 @@ private struct EntryImagePreview: View {
         .accessibilityIdentifier("entry-photo-preview")
         .task {
             guard let url = try? mediaStore.fileURL(for: metadata.relativePath) else { return }
-            image = ThumbnailStore.downsampledImage(at: url, maximumPixelSize: 2_048)
+            let decode = Task.detached(priority: .userInitiated) {
+                guard !Task.isCancelled else { return nil as UIImage? }
+                return ThumbnailStore.previewImage(at: url)
+            }
+            let result = await withTaskCancellationHandler {
+                await decode.value
+            } onCancel: { decode.cancel() }
+            if !Task.isCancelled { image = result }
         }
     }
+}
+
+private struct ZoomablePhoto: UIViewRepresentable {
+    let image: UIImage
+
+    func makeUIView(context: Context) -> PhotoZoomView { PhotoZoomView() }
+
+    func updateUIView(_ view: PhotoZoomView, context: Context) {
+        view.display(image)
+    }
+}
+
+final class PhotoZoomView: UIScrollView, UIScrollViewDelegate {
+    private let photo = UIImageView()
+    private var fittedSize = CGSize.zero
+    private var viewport = CGSize.zero
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        delegate = self
+        contentInsetAdjustmentBehavior = .never
+        showsVerticalScrollIndicator = false
+        showsHorizontalScrollIndicator = false
+        photo.contentMode = .scaleAspectFit
+        addSubview(photo)
+
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(toggleZoom(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        addGestureRecognizer(doubleTap)
+        isAccessibilityElement = true
+        accessibilityTraits = [.image, .adjustable]
+        accessibilityIdentifier = "entry-photo-zoom"
+        accessibilityLabel = String(localized: "Large photo")
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func display(_ image: UIImage) {
+        guard photo.image !== image else { return }
+        photo.image = image
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let size = photo.image?.size, size.width > 0, size.height > 0,
+              bounds.width > 0, bounds.height > 0 else { return }
+        let fit = min(bounds.width / size.width, bounds.height / size.height)
+        let next = CGSize(width: size.width * fit, height: size.height * fit)
+        guard viewport != bounds.size || fittedSize != next else { return }
+
+        // Keep the same part of the photo in view on rotation and thumbnail replacement.
+        let relativeCenter = CGPoint(
+            x: fittedSize.width > 0 ? (contentOffset.x + viewport.width / 2) / (fittedSize.width * zoomScale) : 0.5,
+            y: fittedSize.height > 0 ? (contentOffset.y + viewport.height / 2) / (fittedSize.height * zoomScale) : 0.5
+        )
+        let previousZoom = zoomScale
+        viewport = bounds.size
+        fittedSize = next
+        setZoomScale(1, animated: false)
+        photo.frame = CGRect(origin: .zero, size: next)
+        contentSize = next
+        maximumZoomScale = min(32, max(4, viewport.width / next.width, viewport.height / next.height))
+        setZoomScale(min(previousZoom, maximumZoomScale), animated: false)
+        centerPhoto()
+        func offset(_ fraction: CGFloat, length: CGFloat, visible: CGFloat, inset: CGFloat) -> CGFloat {
+            min(max(fraction * length - visible / 2, -inset), length - visible + inset)
+        }
+        contentOffset = CGPoint(
+            x: offset(relativeCenter.x, length: contentSize.width, visible: viewport.width, inset: contentInset.left),
+            y: offset(relativeCenter.y, length: contentSize.height, visible: viewport.height, inset: contentInset.top)
+        )
+    }
+
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? { photo }
+    func scrollViewDidZoom(_ scrollView: UIScrollView) { centerPhoto() }
+
+    private func centerPhoto() {
+        let x = max(0, (bounds.width - contentSize.width) / 2)
+        let y = max(0, (bounds.height - contentSize.height) / 2)
+        let insets = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
+        if contentInset != insets { contentInset = insets }
+    }
+
+    @objc private func toggleZoom(_ gesture: UITapGestureRecognizer) {
+        if zoomScale > minimumZoomScale + 0.01 {
+            setZoomScale(minimumZoomScale, animated: true)
+        } else {
+            let focus = gesture.location(in: photo)
+            let size = CGSize(width: bounds.width / 2, height: bounds.height / 2)
+            zoom(to: CGRect(x: focus.x - size.width / 2, y: focus.y - size.height / 2,
+                            width: size.width, height: size.height), animated: true)
+        }
+    }
+
+    override var accessibilityValue: String? {
+        get { Double(zoomScale).formatted(.percent.precision(.fractionLength(0))) }
+        set { super.accessibilityValue = newValue }
+    }
+
+    override func accessibilityIncrement() { setZoomScale(min(maximumZoomScale, zoomScale * 2), animated: true) }
+    override func accessibilityDecrement() { setZoomScale(max(minimumZoomScale, zoomScale / 2), animated: true) }
 }
 
 enum TimelineImagePresentation {
