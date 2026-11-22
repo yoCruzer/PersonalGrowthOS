@@ -592,7 +592,11 @@ private struct TodayView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isAddingTodo) { TodoEditorView { _ in isAddingTodo = false } }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItemGroup(placement: .topBarLeading) {
+                Button(action: openStorage) {
+                    Label("Settings", systemImage: "gear")
+                }
+                .accessibilityIdentifier("settings-button")
                 NavigationLink { TodoHubView(mediaStore: mediaStore, thumbnailStore: thumbnailStore) } label: { Image(systemName: "checklist") }
                     .accessibilityLabel("Todos").accessibilityIdentifier("today-todo-hub")
             }
@@ -615,13 +619,6 @@ private struct TodayView: View {
         .sheet(item: $sleepRoute) { route in SleepEditorLoader(day: route.id) }
         .sheet(isPresented: $isAddingWeight) {
             WeightEditorView(record: nil) { isAddingWeight = false }
-        }
-        .toolbar {
-            Button(action: openStorage) {
-                Image(systemName: "gear")
-            }
-            .accessibilityLabel("Settings")
-            .accessibilityIdentifier("settings-button")
         }
         .safeAreaInset(edge: .bottom) {
             if let recentCheckIn,

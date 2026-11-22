@@ -2720,16 +2720,16 @@ extension AppLaunchSmokeTests {
         app.buttons["todo-stat-open"].tap()
         XCTAssertTrue(app.staticTexts["Buy batteries"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Call home"].exists)
-        let savedFeedback = app.buttons["todo-reminder-feedback-dismiss"]
-        if savedFeedback.exists {
-            savedFeedback.tap()
-            XCTAssertTrue(savedFeedback.waitForNonExistence(timeout: 5))
-        }
+        XCTAssertTrue(app.navigationBars["Open Todos"].exists)
         let taskRow = app.buttons.matching(NSPredicate(
             format: "identifier BEGINSWITH %@ AND label == %@", "todo-row-", "Buy batteries"
         )).firstMatch
-        for _ in 0..<4 where !taskRow.isHittable { app.swipeUp() }
+        let feedback = app.descendants(matching: .any)["todo-saved-reminder-feedback"].firstMatch
+        XCTAssertTrue(feedback.exists)
+        XCTAssertLessThan(taskRow.frame.maxY, feedback.frame.minY)
         XCTAssertTrue(taskRow.isHittable)
+        let results = XCTAttachment(screenshot: app.screenshot())
+        results.name = "Open todos above save feedback"; results.lifetime = .keepAlways; add(results)
         taskRow.tap()
         app.buttons["todo-detail-toggle"].tap()
         XCTAssertTrue(app.staticTexts["Todo completed"].waitForExistence(timeout: 5))

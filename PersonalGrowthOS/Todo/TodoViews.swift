@@ -25,6 +25,7 @@ struct TodoHubView: View {
     @Environment(TodoReminderCoordinator.self) private var reminders
     @Query private var tasks: [TodoTask]
     @Query(sort: \TodoList.createdAt) private var lists: [TodoList]
+    private let opensFromStatistic: Bool
     @State private var filter: TodoFilter
     @State private var statusFilter: TodoStatusFilter = .open
     @State private var listID: UUID?
@@ -39,6 +40,7 @@ struct TodoHubView: View {
 
     init(mediaStore: MediaStore, thumbnailStore: ThumbnailStore, initialFilter: TodoFilter = .today) {
         self.mediaStore = mediaStore; self.thumbnailStore = thumbnailStore
+        opensFromStatistic = [.completedToday, .completedWeek, .open, .overdue].contains(initialFilter)
         _filter = State(initialValue: initialFilter)
     }
     private var visible: [TodoTask] {
@@ -50,12 +52,7 @@ struct TodoHubView: View {
 
     var body: some View {
         List {
-            Section("Task Summary") {
-                statistic(.completedToday, id: "todo-stat-today")
-                statistic(.completedWeek, id: "todo-stat-week")
-                statistic(.open, id: "todo-stat-open")
-                statistic(.overdue, id: "todo-stat-overdue")
-            }
+            if !opensFromStatistic { taskSummary }
             Section {
                 Picker("View", selection: $filter) {
                     ForEach([TodoFilter.today, .upcoming, .all], id: \.self) { value in
@@ -113,8 +110,9 @@ struct TodoHubView: View {
                 Button("Undo Completion") { perform { try TodoTaskService(context: context).transition(id: undoID, to: .open); self.undoID = nil } }
                     .accessibilityIdentifier("todo-undo")
             }
+            if opensFromStatistic { taskSummary }
         }
-        .navigationTitle("Todos")
+        .navigationTitle(opensFromStatistic ? filter.label : String(localized: "Todos"))
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Task title or notes")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -133,6 +131,15 @@ struct TodoHubView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(message ?? "") }
     }
+    private var taskSummary: some View {
+        Section("Task Summary") {
+            statistic(.completedToday, id: "todo-stat-today")
+            statistic(.completedWeek, id: "todo-stat-week")
+            statistic(.open, id: "todo-stat-open")
+            statistic(.overdue, id: "todo-stat-overdue")
+        }
+    }
+
     private func statistic(_ kind: TodoFilter, id: String) -> some View {
         let count = tasks.filter { TodoQuery.matches($0, filter: kind, now: referenceDate) }.count
         return NavigationLink {
