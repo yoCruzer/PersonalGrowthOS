@@ -191,19 +191,17 @@ private struct ReviewComposerView: View {
                         }
                     }
                 }
-                Section {
-                    Button("Write Review") { isWriting = true }
-                        .disabled(includesPeriod && periodEnd < periodStart)
-                        .accessibilityIdentifier("review-write")
-                } footer: {
-                    Text("Review is a regular Entry in Timeline, Library, and Search. It is never generated automatically.")
-                }
             }
             .navigationTitle("New Review")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Write Review") { isWriting = true }
+                        .disabled(includesPeriod && periodEnd < periodStart)
+                        .accessibilityIdentifier("review-write")
                 }
             }
             .sheet(isPresented: $isWriting) {
@@ -327,6 +325,7 @@ struct TagsView: View {
     ]) private var tags: [Tag]
     @State private var newTagName = ""
     @State private var errorMessage: String?
+    @State private var pendingDelete: (id: UUID, name: String)?
     @FocusState private var isTagNameFocused: Bool
 
     var body: some View {
@@ -366,14 +365,27 @@ struct TagsView: View {
                         } label: {
                             Label(tag.displayName, systemImage: "tag")
                         }
-                        .swipeActions {
-                            Button("Delete", role: .destructive) { delete(tag) }
+                        .swipeActions(allowsFullSwipe: false) {
+                            Button("Delete", role: .destructive) {
+                                pendingDelete = (tag.id, tag.displayName)
+                            }
                         }
                     }
                 }
             }
         }
         .navigationTitle("Tags")
+        .alert("Delete tag?", isPresented: Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        ), presenting: pendingDelete) { selection in
+            Button("Delete", role: .destructive) {
+                if let tag = tags.first(where: { $0.id == selection.id }) { delete(tag) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { selection in
+            Text("“\(selection.name)” will be removed from all entries. Your entries will be kept.")
+        }
         .alert("Could Not Update Tags", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
@@ -460,31 +472,40 @@ struct EntryTagEditor: View {
     ]) private var tags: [Tag]
     @Query private var links: [ObjectLink]
     @State private var errorMessage: String?
+    @State private var tagName = ""
+    @FocusState private var isNameFocused: Bool
 
     var body: some View {
         NavigationStack {
             List {
-                if tags.isEmpty {
-                    ContentUnavailableView(
-                        "No Tags Yet",
-                        systemImage: "tag",
-                        description: Text("No Tags have been created yet. Create your first Tag in Library, then return here to attach it.")
-                    )
-                } else {
-                    ForEach(tags) { tag in
-                        Button {
-                            toggle(tag)
-                        } label: {
-                            HStack {
-                                Text(tag.displayName)
-                                Spacer()
-                                if isAttached(tag) {
-                                    Image(systemName: "checkmark")
+                Section("New Tag") {
+                    HStack {
+                        TextField("Tag name", text: $tagName)
+                            .focused($isNameFocused)
+                            .onSubmit(addTag)
+                            .accessibilityIdentifier("entry-new-tag-name")
+                        Button("Add", action: addTag)
+                            .disabled(TextSearchNormalizer.normalize(tagName).isEmpty)
+                            .accessibilityIdentifier("entry-add-tag")
+                    }
+                }
+                if !tags.isEmpty {
+                    Section("Tags") {
+                        ForEach(tags) { tag in
+                            Button {
+                                toggle(tag)
+                            } label: {
+                                HStack {
+                                    Text(tag.displayName)
+                                    Spacer()
+                                    if isAttached(tag) {
+                                        Image(systemName: "checkmark")
+                                    }
                                 }
                             }
+                            .foregroundStyle(.primary)
+                            .accessibilitySelectionState(isAttached(tag))
                         }
-                        .foregroundStyle(.primary)
-                        .accessibilitySelectionState(isAttached(tag))
                     }
                 }
             }
@@ -500,6 +521,17 @@ struct EntryTagEditor: View {
             } message: {
                 Text(errorMessage ?? String(localized: "Please try again."))
             }
+        }
+    }
+
+    private func addTag() {
+        guard !TextSearchNormalizer.normalize(tagName).isEmpty else { return }
+        do {
+            _ = try TagLinkService(context: modelContext).createTag(displayName: tagName, attachingTo: entry)
+            tagName = ""
+            isNameFocused = false
+        } catch {
+            errorMessage = String(localized: "The Entry's tags were not changed.")
         }
     }
 

@@ -15,7 +15,7 @@ struct GlobalSearchView: View {
         NavigationStack {
             content
                 .navigationTitle("Search")
-                .searchable(text: $query, prompt: "Entries, todos, weekly reviews, habits, goals and tags")
+                .searchable(text: $query, prompt: "Search by keyword")
                 .onChange(of: query) { _, _ in search() }
                 .onReceive(NotificationCenter.default.publisher(for: .importantDaysChanged)) { notification in
                     if notification.object as? ModelContainer === modelContext.container { search() }
@@ -46,7 +46,7 @@ struct GlobalSearchView: View {
             ContentUnavailableView(
                 "Search Your Library",
                 systemImage: "magnifyingglass",
-                description: Text("Search Entries, Todos, Reviews, Tags, Habits, Goals and Flags on this device.")
+                description: Text("Find entries, follow-ups, reviews, todos, tags, habits, goals, flags and important days on this device.")
             )
         } else if results.entries.isEmpty && results.tags.isEmpty
             && results.habits.isEmpty && results.goals.isEmpty

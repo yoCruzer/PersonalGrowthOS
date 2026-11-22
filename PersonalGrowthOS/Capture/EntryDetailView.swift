@@ -127,7 +127,7 @@ struct EntryDetailView: View {
                             metadata: image,
                             thumbnailStore: thumbnailStore,
                             mediaStore: mediaStore,
-                            accessibilityLabel: "Photo \(index + 1) of \(images.count)"
+                            accessibilityLabel: String(localized: "Photo \(index + 1) of \(images.count)")
                         )
                     }
                 }
@@ -479,6 +479,14 @@ private struct EntryEditorView: View {
     @State private var isSaving = false
     @State private var errorMessage: String?
 
+    @State private var confirmsDiscard = false
+
+    private var hasPendingEdits: Bool {
+        title != (editingBaseline.title ?? "") || bodyText != (editingBaseline.body ?? "")
+            || occurredAt != editingBaseline.occurredAt || inputSession.isLoading
+            || imageItems.map(\.id) != editingBaseline.images.sorted { $0.order < $1.order }.map(\.id)
+    }
+
     init(entry: Entry, mediaStore: MediaStore, thumbnailStore: ThumbnailStore) {
         self.entry = entry
         self.mediaStore = mediaStore
@@ -559,7 +567,9 @@ private struct EntryEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { inputSession.end(); dismiss() }
+                    Button("Cancel") {
+                        if hasPendingEdits { confirmsDiscard = true } else { dismiss() }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
@@ -577,6 +587,11 @@ private struct EntryEditorView: View {
                 load(items)
             }
             .onDisappear { inputSession.end() }
+        }
+        .interactiveDismissDisabled(hasPendingEdits || isSaving)
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { inputSession.end(); dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
     }
 

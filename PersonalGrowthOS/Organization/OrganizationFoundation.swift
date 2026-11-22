@@ -292,7 +292,7 @@ final class TagLinkService {
         self.save = save ?? { try ProductSyncCommit.save(context) }
     }
 
-    func createTag(displayName: String) throws -> Tag {
+    func createTag(displayName: String, attachingTo entry: Entry? = nil) throws -> Tag {
         let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalized = TextSearchNormalizer.normalize(trimmed)
         guard !normalized.isEmpty else { throw TagValidationError.emptyName }
@@ -300,9 +300,12 @@ final class TagLinkService {
             predicate: #Predicate { $0.normalizedName == normalized }
         )
         descriptor.fetchLimit = 1
-        guard try context.fetch(descriptor).isEmpty else {
-            throw TagValidationError.duplicateName
+        if let existing = try context.fetch(descriptor).first {
+            guard let entry else { throw TagValidationError.duplicateName }
+            try attach(tag: existing, to: entry)
+            return existing
         }
+        if let entry, try !entryExists(entry.id) { throw TagValidationError.missingEndpoint }
         let timestamp = now()
         let tag = Tag(
             displayName: trimmed,
@@ -310,6 +313,9 @@ final class TagLinkService {
             createdAt: timestamp
         )
         context.insert(tag)
+        if let entry {
+            insertLink(from: entry, to: tag)
+        }
         do {
             try save()
             return tag
@@ -335,6 +341,16 @@ final class TagLinkService {
         )
         descriptor.fetchLimit = 1
         guard try context.fetch(descriptor).isEmpty else { return }
+        insertLink(from: entry, to: tag)
+        do {
+            try save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
+    private func insertLink(from entry: Entry, to tag: Tag) {
         context.insert(ObjectLink(
             sourceType: .entry,
             sourceID: entry.id,
@@ -343,12 +359,6 @@ final class TagLinkService {
             kind: .entryUsesTag,
             createdAt: now()
         ))
-        do {
-            try save()
-        } catch {
-            context.rollback()
-            throw error
-        }
     }
 
     func detach(tag: Tag, from entry: Entry) throws {

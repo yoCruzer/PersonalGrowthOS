@@ -12,6 +12,7 @@ struct WeeklyReviewView: View {
         case focus
     }
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.timeZone) private var environmentTimeZone
     private var timeZone:TimeZone {WeeklyReviewClock.zone(live:environmentTimeZone)}
@@ -32,6 +33,7 @@ struct WeeklyReviewView: View {
     @State private var isSaving = false
     @State private var syncBaseline: SyncEditorBaseline?
     @State private var editState: WeeklyReviewEditState?
+    @State private var confirmsDiscard = false
     @State private var showsSaveConfirmation = false
     @State private var saveConfirmationTask: Task<Void, Never>?
     @State private var errorMessage: String?
@@ -173,7 +175,19 @@ struct WeeklyReviewView: View {
         .onDisappear {
             saveConfirmationTask?.cancel()
         }
+        .navigationBarBackButtonHidden(isDirty)
+        .interactiveDismissDisabled(isDirty)
         .toolbar {
+            if isDirty {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back", systemImage: "chevron.backward") {
+                        focusedField = nil
+                        confirmsDiscard = true
+                    }
+                    .disabled(isSaving)
+                    .accessibilityIdentifier("weekly-review-back")
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 if focusedField != nil {
                     Button { focusedField = nil } label: {
@@ -184,6 +198,10 @@ struct WeeklyReviewView: View {
                     .accessibilityIdentifier("weekly-review-keyboard-done")
                 }
             }
+        }
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
         .alert("Could Not Save Review", isPresented: Binding(
             get: { errorMessage != nil },

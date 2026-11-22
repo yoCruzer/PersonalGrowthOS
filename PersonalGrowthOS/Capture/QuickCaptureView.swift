@@ -150,6 +150,7 @@ struct QuickCaptureView: View {
     @State private var selectedItems: [PhotosPickerItem] = []
     @State private var isSaving = false
     @StateObject private var inputSession = PhotoInputSession()
+    @State private var confirmsDiscard = false
     @State private var cameraOperation: PhotoInputOperation?
 
     init(mediaStore: MediaStore, didSave: @escaping () -> Void) {
@@ -187,6 +188,10 @@ struct QuickCaptureView: View {
         showsCancel = true
         cleansUpOnDisappear = true
         self.didSave = didSave
+    }
+
+    private var hasPendingInput: Bool {
+        !draft.body.isEmpty || !draft.imageSources.isEmpty || draft.isLoadingImage
     }
 
     var body: some View {
@@ -261,7 +266,9 @@ struct QuickCaptureView: View {
             .toolbar {
                 if showsCancel {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { inputSession.end(); dismiss() }
+                        Button("Cancel") {
+                            if hasPendingInput { confirmsDiscard = true } else { dismiss() }
+                        }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -308,6 +315,11 @@ struct QuickCaptureView: View {
                     inputSession.end()
                 }
             }
+        }
+        .interactiveDismissDisabled(showsCancel && (hasPendingInput || isSaving))
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { inputSession.end(); dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
     }
 

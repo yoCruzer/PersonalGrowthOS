@@ -3,6 +3,160 @@ import Network
 import UIKit
 
 final class AppLaunchSmokeTests: XCTestCase {
+    func testReviewAndEntryEditorProtectUnsavedWriting() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        app.buttons["library-new-review"].tap()
+        app.navigationBars.buttons["review-write"].tap()
+        let body = app.textViews["capture-body"]
+        body.tap()
+        body.typeText("An unfinished thought")
+        let nav = app.navigationBars["Write Review"]
+        nav.swipeDown()
+        XCTAssertEqual(body.value as? String, "An unfinished thought")
+        nav.buttons["Cancel"].tap()
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Review draft confirmation"; screenshot.lifetime = .keepAlways; add(screenshot)
+        app.alerts.buttons["Keep Editing"].tap()
+        XCTAssertEqual(body.value as? String, "An unfinished thought")
+        app.buttons["capture-save"].tap()
+        app.tabBars.buttons["Timeline"].tap()
+        app.staticTexts["An unfinished thought"].tap()
+        app.buttons["entry-edit"].tap()
+        let editor = app.textViews["entry-edit-body"]
+        editor.tap()
+        editor.typeText(" edited")
+        app.navigationBars.buttons["Cancel"].tap()
+        app.alerts.buttons["Keep Editing"].tap()
+        XCTAssertTrue((editor.value as? String)?.contains(" edited") == true)
+        app.navigationBars.buttons["Cancel"].tap()
+        app.alerts.buttons["Discard"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["An unfinished thought"].exists)
+        app.buttons["entry-edit"].tap()
+        app.navigationBars.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+    }
+
+    func testInlineTagAndTimelineSearchThenConfirmTagDeletion() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.tabBars.buttons["Record"].tap()
+        let body = app.textViews["capture-body"]
+        body.tap()
+        body.typeText("Afternoon walk")
+        app.buttons["capture-save"].tap()
+        app.staticTexts["Afternoon walk"].tap()
+        app.buttons["entry-manage-tags"].tap()
+        let field = app.textFields["entry-new-tag-name"]
+        field.tap()
+        field.typeText("Outdoors")
+        app.buttons["entry-add-tag"].tap()
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Inline tag attached"; screenshot.lifetime = .keepAlways; add(screenshot)
+        XCTAssertEqual(app.buttons["Outdoors"].value as? String, "Selected")
+        app.buttons["Done"].tap()
+        app.navigationBars.buttons["Timeline"].tap()
+        app.buttons["timeline-search"].tap()
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("outdoors")
+        app.buttons["Outdoors"].tap()
+        XCTAssertTrue(app.staticTexts["Afternoon walk"].waitForExistence(timeout: 5))
+        app.navigationBars["Outdoors"].buttons["BackButton"].tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertEqual(app.searchFields.firstMatch.value as? String, "outdoors")
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-PGOSResetData" }
+        app.launch()
+
+        app.tabBars.buttons["Library"].tap()
+        app.buttons["library-tags"].tap()
+        let tag = app.buttons["Outdoors"]
+        tag.swipeLeft()
+        app.buttons["Delete"].tap()
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(tag.exists)
+        tag.swipeLeft()
+        app.buttons["Delete"].tap()
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(tag.waitForNonExistence(timeout: 5))
+        app.tabBars.buttons["Timeline"].tap()
+        XCTAssertTrue(app.staticTexts["Afternoon walk"].exists)
+    }
+
+    func testWeeklyReviewBackKeepsOrDiscardsOnlyUnsavedChanges() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.buttons["today-weekly-review"].tap()
+        app.buttons["start-weekly-review"].tap()
+        let remembered = app.descendants(matching: .any)["weekly-review-remembered"]
+        remembered.tap()
+        remembered.typeText("Unfinished weekly review")
+        app.buttons["weekly-review-back"].tap()
+        app.alerts.buttons["Keep Editing"].tap()
+        XCTAssertEqual(remembered.value as? String, "Unfinished weekly review")
+        app.buttons["weekly-review-back"].tap()
+        app.alerts.buttons["Discard"].tap()
+        app.buttons["today-weekly-review"].tap()
+        XCTAssertFalse((remembered.value as? String) == "Unfinished weekly review")
+    }
+
+    func testChineseTodayAndInlineOrganizationActions() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-PGOSAppStoreDemo",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let addTodo = app.buttons["today-todo-add"]
+        XCTAssertTrue(addTodo.isHittable)
+        XCTAssertEqual(addTodo.label, "新增待办")
+        let todayShot = XCTAttachment(screenshot: app.screenshot())
+        todayShot.name = "Candidate Chinese Today"; todayShot.lifetime = .keepAlways; add(todayShot)
+        addTodo.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["todo-title"].waitForExistence(timeout: 5))
+        app.navigationBars["新增待办"].buttons["取消"].tap()
+        app.tabBars.buttons["时间线"].tap()
+        XCTAssertTrue(app.buttons["timeline-search"].isHittable)
+        app.staticTexts["午后，慢慢走"].tap()
+        let tags = app.buttons["entry-manage-tags"]
+        for _ in 0..<6 where !tags.isHittable { app.swipeUp() }
+        tags.tap()
+        let field = app.textFields["entry-new-tag-name"]
+        field.tap(); field.typeText("散步")
+        app.buttons["entry-add-tag"].tap()
+        XCTAssertTrue(app.buttons["散步"].isSelected)
+        let tagShot = XCTAttachment(screenshot: app.screenshot())
+        tagShot.name = "Candidate Chinese entry tags"; tagShot.lifetime = .keepAlways; add(tagShot)
+    }
+
+    func testChinesePhotoPositionAndFullscreenReturn() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-PGOSAppStoreDemo",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        app.tabBars.buttons["时间线"].tap()
+        app.staticTexts["午后，慢慢走"].tap()
+        let photo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "entry-photo-")).firstMatch
+        for _ in 0..<5 where !photo.isHittable { app.swipeUp() }
+        XCTAssertEqual(photo.label, "第 1 张，共 1 张")
+        photo.tap()
+        let close = app.buttons["entry-photo-preview-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertGreaterThanOrEqual(close.frame.height, 44)
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(photo.isHittable)
+    }
+
     func testAppStoreScreenshotsAndOfflinePolicies() {
         continueAfterFailure = false
         for zh in [true, false] {
@@ -1237,6 +1391,8 @@ final class AppLaunchSmokeTests: XCTestCase {
         body.tap()
         body.typeText("Habit and Goal review")
         app.buttons["capture-save"].tap()
+        XCTAssertTrue(app.buttons["review-write"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(body.waitForNonExistence(timeout: 5))
 
         app.tabBars.buttons["Timeline"].tap()
         XCTAssertTrue(app.staticTexts["Habit and Goal review"].waitForExistence(timeout: 5))
@@ -2564,7 +2720,17 @@ extension AppLaunchSmokeTests {
         app.buttons["todo-stat-open"].tap()
         XCTAssertTrue(app.staticTexts["Buy batteries"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Call home"].exists)
-        app.staticTexts["Buy batteries"].tap()
+        let savedFeedback = app.buttons["todo-reminder-feedback-dismiss"]
+        if savedFeedback.exists {
+            savedFeedback.tap()
+            XCTAssertTrue(savedFeedback.waitForNonExistence(timeout: 5))
+        }
+        let taskRow = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label == %@", "todo-row-", "Buy batteries"
+        )).firstMatch
+        for _ in 0..<4 where !taskRow.isHittable { app.swipeUp() }
+        XCTAssertTrue(taskRow.isHittable)
+        taskRow.tap()
         app.buttons["todo-detail-toggle"].tap()
         XCTAssertTrue(app.staticTexts["Todo completed"].waitForExistence(timeout: 5))
         app.buttons["todo-detail-toggle"].tap()

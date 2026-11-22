@@ -597,8 +597,8 @@ private struct TodayView: View {
                     .accessibilityLabel("Todos").accessibilityIdentifier("today-todo-hub")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button { isAddingTodo = true } label: { Image(systemName: "plus.circle") }
-                    .accessibilityLabel("Add Todo").accessibilityIdentifier("today-todo-add")
+                Button("Add Todo") { isAddingTodo = true }
+                    .accessibilityIdentifier("today-todo-add")
             }
         }
         .toolbar {
@@ -897,6 +897,7 @@ private struct TimelineView: View {
     @Query private var goals: [Goal]
     @Query private var entryPins: [EntryPin]
     @State private var showsArchived = false
+    @State private var isSearching = false
 
     private var pinnedEntries: [Entry] {
         EntryPinOrdering.entries(pins: entryPins, entries: entries)
@@ -1009,7 +1010,16 @@ private struct TimelineView: View {
             }
         }
         .navigationTitle("Timeline")
+        .sheet(isPresented: $isSearching) {
+            GlobalSearchView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+        }
         .toolbar {
+            Button {
+                isSearching = true
+            } label: {
+                Label("Search", systemImage: "magnifyingglass")
+            }
+            .accessibilityIdentifier("timeline-search")
             Button {
                 showsArchived.toggle()
             } label: {
@@ -1686,12 +1696,17 @@ private struct EntryImagePreview: View {
                 .accessibilityLabel("Large photo")
         }
         .overlay(alignment: .topTrailing) {
-            Button("Close", systemImage: "xmark.circle.fill") { dismiss() }
-                .font(.title2)
-                .foregroundStyle(.white)
-                .padding()
-                .accessibilityIdentifier("entry-photo-preview-close")
+            Button { dismiss() } label: {
+                Label("Close", systemImage: "xmark.circle.fill")
+                    .font(.title2)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .foregroundStyle(.white)
+            .padding()
+            .accessibilityIdentifier("entry-photo-preview-close")
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("entry-photo-preview")
         .task {
             guard let url = try? mediaStore.fileURL(for: metadata.relativePath) else { return }
