@@ -145,6 +145,22 @@ final class NetWorthUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["2026-10-31"].waitForExistence(timeout:5));XCTAssertTrue(app.staticTexts["测试银行存款"].exists)
         XCTAssertTrue(app.staticTexts["111,000.00"].exists)
         XCTAssertFalse(app.staticTexts["测试住房估值"].exists);shot(app,"V9-latest-category")
+        let detail = app.navigationBars["快照明细"]
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.debugDescription.contains("111,000.00"))
+        detail.buttons.element(boundBy: 0).tap()
+        app.buttons["net-worth-privacy"].tap()
+        reveal(chart, app)
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.45)).tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.debugDescription.contains("111,000.00"))
+        detail.buttons["完成"].tap()
+        XCTAssertEqual(app.staticTexts["net-worth-main"].label, "••••")
     }
     func testChartCorrectionAndDeletionRefreshOverview() {
         let app=launch(["-PGOSNetWorthFixture","-PGOSNetWorthOneItem"],chinese:true);open(app,chinese:true)

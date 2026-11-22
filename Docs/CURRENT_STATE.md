@@ -1,3 +1,7 @@
+## 2026-11-22 随心log 1.0.1（23）体验审查
+
+发行标签对应 `3be8223`，Owner 选择发行源码模拟器作为本轮起点。本地分支 `codex/suixinlog-ux-20261122` 的产品提交为 `b7f67de`、`04ce3ea`。五个主标签及相关设置、模块、恢复和分享路径的发现与截图见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。本批修复 4 项 P1、6 项 P2，包含财务遮挡后屏外无障碍金额残留、误退丢稿、标签删除确认、待办行被反馈挡住。测试使用合成库，单测包含 32 MB 隔离卷。各运行及具体局限见[验证记录](Evidence/ExperienceBuild23/runs.json)。
+
 > 2026-11-21 PR #21 最终复核。修复三方同名标签逐个改名，以及删除重复事实前遗漏并发版本引用的问题。当前候选在 Xcode 27.2、iOS 27.0 的 PGOS-Release21-Audit 模拟器完成整个 PersonalGrowthOSTests，737/737 通过，0 跳过，含真实 32 MB 隔离卷。命令为 `xcodebuild test -scheme PersonalGrowthOS -only-testing:PersonalGrowthOSTests -parallel-testing-enabled NO`，结果在 `/private/tmp/pgos-1121-unit.xcresult`。PR #21 已合并至 main（a1f29f8）。Owner 决定跨 UUID 身份冲突、恢复工作区重连这两项真实双设备 CloudKit 专项人工验证本轮主动跳过（NOT_RUN），无需另行安排；自动化回归通过。合并与最终 CI 结果见 [PR #21](https://github.com/yoCruzer/PersonalGrowthOS/pull/21)。App Store 1.0 (21) 的发行源码为 `321219f61fd2dedf3be69d6f49c3af23896cccd4`。
 
 > 2026-11-15 同步加固完成：`FIX_COMPLETE / CANDIDATE_VERIFIED / NOT_RELEASED`。跨 UUID 冲突保真处理、恢复工作区发现/空库连接、超万条历史投影与发送已修复。本机 735/735＋恢复 E2E 1/1、UI 3/3、基础包 87/87、unsigned Release 通过。产品源码 440197d；验证候选 776cc4c 的独立 CI 全部 SUCCESS：Unit 735 PASS/1 SKIP（低空间本机实跑通过）、Smoke 8/8、Release、基础包及 32 项打包防护。四份官方 ZIP 与完整源码树已核验。后续仅文档证据；停代码审阅/发行验收边界，真实云/双设备仍 NOT_RUN。详见 [SYNC_RESILIENCE_20261115_ZH.md](SYNC_RESILIENCE_20261115_ZH.md) 和 [Draft PR21](https://github.com/yoCruzer/PersonalGrowthOS/pull/21)；下方上一批结论保留为历史。
