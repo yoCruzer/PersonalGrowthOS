@@ -818,6 +818,88 @@ final class AppLaunchSmokeTests: XCTestCase {
         XCTAssertEqual(body.value as? String, "")
     }
 
+    func testVoiceCaptureFromNativeRecordTabSavesFinalText() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-PGOSVoiceInputFixture"]
+        app.launch()
+
+        let record = app.buttons["Record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 10))
+        let timeline = app.buttons["Timeline"]
+        timeline.press(forDuration: 0.8)
+        XCTAssertFalse(app.buttons["voice-cancel"].exists)
+        record.tap()
+        let draft = app.textViews["capture-body"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["voice-cancel"].exists)
+        let today = app.buttons["Today"]
+        today.tap()
+        XCTAssertTrue(today.isSelected)
+
+        record.press(forDuration: 0.8)
+        let listening = app.descendants(matching: .any)["voice-listening"].firstMatch
+        XCTAssertTrue(listening.waitForExistence(timeout: 8), app.debugDescription)
+        let preview = app.staticTexts["voice-transcript"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 5))
+        XCTAssertEqual(preview.label, "A spoken")
+        app.buttons["voice-finish"].tap()
+
+        let save = app.buttons["capture-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, "A spoken entry.")
+        XCTAssertTrue(record.isSelected)
+        save.tap()
+        XCTAssertTrue(app.staticTexts["A spoken entry."].waitForExistence(timeout: 8), app.debugDescription)
+    }
+
+    func testVoiceCaptureButtonCanCancelOrAppendToTypedDraft() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-PGOSVoiceInputFixture"]
+        app.launch()
+
+        let record = app.buttons["Record"]
+        XCTAssertTrue(record.waitForExistence(timeout: 10))
+        record.tap()
+        let draft = app.textViews["capture-body"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.tap()
+        draft.typeText("Keep my text")
+        let voiceButton = app.buttons["capture-voice-input"]
+        voiceButton.tap()
+        XCTAssertTrue(app.staticTexts["voice-transcript"].waitForExistence(timeout: 5))
+        app.buttons["voice-cancel"].tap()
+        XCTAssertTrue(voiceButton.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, "Keep my text")
+
+        voiceButton.tap()
+        XCTAssertTrue(app.staticTexts["voice-transcript"].waitForExistence(timeout: 5))
+        app.buttons["voice-finish"].tap()
+        XCTAssertTrue(voiceButton.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, "Keep my text\nA spoken entry.")
+    }
+
+    func testVoiceCapturePermissionDenialAllowsTyping() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN", "-PGOSVoiceInputFixture", "-PGOSVoiceInputDenied"]
+        app.launch()
+
+        let record = app.buttons["记录"]
+        XCTAssertTrue(record.waitForExistence(timeout: 10))
+        record.tap()
+        XCTAssertTrue(record.isSelected)
+        record.press(forDuration: 0.8)
+        let message = app.staticTexts["voice-unavailable"]
+        XCTAssertTrue(message.waitForExistence(timeout: 8), app.debugDescription)
+        XCTAssertTrue(message.label.contains("麦克风"))
+        XCTAssertFalse(app.buttons["voice-finish"].isEnabled)
+        app.buttons["voice-cancel"].tap()
+        let draft = app.textViews["capture-body"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.tap()
+        draft.typeText("Keyboard still works")
+        XCTAssertEqual(draft.value as? String, "Keyboard still works")
+    }
+
     func testGlobalCaptureIsAvailableFromSettings() {
         let app = XCUIApplication()
         app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

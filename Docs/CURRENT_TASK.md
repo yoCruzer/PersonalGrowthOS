@@ -1,3 +1,24 @@
+# 随心 Log 语音输入 — 2026-11-26
+
+Owner 已批准独立分支开发。验收以原生「记录」短按、从其他标签或已选中的「记录」长按、记录页语音按钮、实时预览、确认追加、取消保留草稿、权限拒绝后继续键入及普通 Entry 保存为准。当前分支 `codex/voice-capture`，基线 `d05b0a9`。
+
+系统语音识别优先使用设备首选语言，启动前校验端侧支持和系统权限，每次语音请求都要求本机处理。单次采音上限 55 秒。点击「完成」时立刻停止采音，最多等两秒收取末尾转写。进入后台或音频中断会停止采音，有可用预览时可确认文字。关闭语音页会清理会话并拒收旧回调。
+
+## 本机验证
+
+macOS 27.0.1 arm64、Xcode 27.2 (27B52)，隔离 iPhone 16 模拟器 iOS 27.0 (24A434)。
+
+- `xcodebuild test -scheme PersonalGrowthOS -destination 'id=78F551A1-9CF8-44F1-81CC-8348D0FDC6FD' -derivedDataPath /private/tmp/PGOS-Voice-Derived -resultBundlePath /private/tmp/PGOS-Voice-Regression.xcresult -parallel-testing-enabled NO -only-testing:PersonalGrowthOSTests` 加 8 个 UI 方法过滤和 `CODE_SIGNING_ALLOWED=NO`。完整调用见 `/private/tmp/PGOS-Voice-Regression.log`。全单元 740 PASS、0 FAIL、1 SKIP，跳过项需 32 MB 独立低空间卷。8 个 UI 全部通过，含既有图文记录、重启、同步暂停和待办跳转。整体 748 PASS、1 SKIP，测试结果无运行警告。
+- 首轮原生标签长按实测未触发，麦克风按钮取消通过。定位过程中一次临时诊断编译失败。修正原生选择与手势同时识别后定向 4 单元和 2 UI 通过。证据分别在 `/private/tmp/PGOS-Voice-UI1.xcresult`、`/private/tmp/PGOS-Voice-GestureProbe.log` 和 `/private/tmp/PGOS-Voice-UI2.xcresult`。
+- 添加取消权限请求前的保护后，在 iPhone 16 上补验 5 单元和 3 个语音 UI，通过。定向命令与结果见 `/private/tmp/PGOS-Voice-Final16.log` 和同名结果包。iOS 27.1 iPhone Duo 侧栏探测先暴露 UI 测试定位失效，修正定位后复现实际长按未触发。改为在共用原生容器识别「记录」后，iPhone 16（iOS 27.0）3/3 和 iPhone Duo（iOS 27.1，24A94425）2/2 通过，覆盖普通轻点、英文长按转写后保存和中文长按权限拒绝。实际命令及结果见 `/private/tmp/PGOS-Voice-Host16.log`、`/private/tmp/PGOS-Voice-HostDuo.log` 与同名结果包。折叠侧栏的两次失败保留在 `PGOS-Voice-Final.xcresult` 和 `PGOS-Voice-Duo-Rail.xcresult`。
+- `xcodebuild build -scheme PersonalGrowthOS -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /private/tmp/PGOS-Voice-Release CODE_SIGNING_ALLOWED=NO`。最终未签名 Release 构建通过，主 App 与 Share Extension、Important Days Widget 均生成。回读最低 iOS 17.0、主 App 中英麦克风及语音识别用途、两扩展权限隔离，并确认 Release 不包含合成转写夹具。日志 `/private/tmp/PGOS-Voice-Release-Host.log`。
+
+## 真机交接
+
+模拟器语音 UI 使用合成转写，验证了原生手势、确认和取消、保存、拒绝权限后的键入。真实 iPhone 麦克风、首次授权弹窗、普通话离线转写、触感、VoiceOver 和 iOS 17 系统实跑均 NOT_RUN。用独立测试库在真机快速检查这些场景，并验证切后台会停止采音。未触发远端 CI 或发布流程。
+
+---
+
 > 2026-11-21 PR #21 最终复核。修复三方同名标签逐个改名，以及删除重复事实前遗漏并发版本引用的问题。当前候选在 Xcode 27.2、iOS 27.0 的 PGOS-Release21-Audit 模拟器完成整个 PersonalGrowthOSTests，737/737 通过，0 跳过，含真实 32 MB 隔离卷。命令为 `xcodebuild test -scheme PersonalGrowthOS -only-testing:PersonalGrowthOSTests -parallel-testing-enabled NO`，结果在 `/private/tmp/pgos-1121-unit.xcresult`。PR #21 已合并至 main（a1f29f8）。Owner 决定跨 UUID 身份冲突、恢复工作区重连这两项真实双设备 CloudKit 专项人工验证本轮主动跳过（NOT_RUN），无需另行安排；自动化回归通过。合并与最终 CI 结果见 [PR #21](https://github.com/yoCruzer/PersonalGrowthOS/pull/21)。App Store 1.0 (21) 的发行源码为 `321219f61fd2dedf3be69d6f49c3af23896cccd4`。
 
 > 2026-11-15 同步加固完成：`FIX_COMPLETE / CANDIDATE_VERIFIED / NOT_RELEASED`。跨 UUID 冲突保真处理、恢复工作区发现/空库连接、超万条历史投影与发送已修复。本机 735/735＋恢复 E2E 1/1、UI 3/3、基础包 87/87、unsigned Release 通过。产品源码 440197d；验证候选 776cc4c 的独立 CI 全部 SUCCESS：Unit 735 PASS/1 SKIP（低空间本机实跑通过）、Smoke 8/8、Release、基础包及 32 项打包防护。四份官方 ZIP 与完整源码树已核验。后续仅文档证据；停代码审阅/发行验收边界，真实云/双设备仍 NOT_RUN。详见 [SYNC_RESILIENCE_20261115_ZH.md](SYNC_RESILIENCE_20261115_ZH.md) 和 [Draft PR21](https://github.com/yoCruzer/PersonalGrowthOS/pull/21)；下方上一批结论保留为历史。

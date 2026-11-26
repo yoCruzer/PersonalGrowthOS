@@ -1,6 +1,38 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "NSMicrophoneUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the microphone when you choose voice input. Speech is processed on this device."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你选择语音输入时使用麦克风。语音在本机处理。"
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn your voice into editable text on this device."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在本机把你说的话转成可以编辑的文字。"
+          }
+        }
+      }
+    },
     "NSAlarmKitUsageDescription": {
       "localizations": {
         "en": {

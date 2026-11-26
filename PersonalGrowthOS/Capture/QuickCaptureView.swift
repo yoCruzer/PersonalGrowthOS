@@ -71,6 +71,16 @@ final class CaptureDraftState: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var isLoadingImage = false
 
+    func appendVoiceTranscript(_ transcript: String) {
+        let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            body = text
+        } else {
+            body += (body.hasSuffix("\n") ? "" : "\n") + text
+        }
+    }
+
     func beginImageLoad() {
         isLoadingImage = true
         errorMessage = nil
@@ -142,6 +152,7 @@ struct QuickCaptureView: View {
     let saveDraft: ((EntryCreationDraft) throws -> Entry)?
     let showsCancel: Bool
     let cleansUpOnDisappear: Bool
+    let voiceCapture: Binding<Bool>?
     let didSave: (Entry) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -165,6 +176,7 @@ struct QuickCaptureView: View {
         mediaStore: MediaStore,
         showsCancel: Bool,
         cleansUpOnDisappear: Bool,
+        voiceCapture: Binding<Bool>? = nil,
         didSave: @escaping (Entry) -> Void
     ) {
         self.mediaStore = mediaStore
@@ -172,6 +184,7 @@ struct QuickCaptureView: View {
         saveDraft = nil
         self.showsCancel = showsCancel
         self.cleansUpOnDisappear = cleansUpOnDisappear
+        self.voiceCapture = voiceCapture
         self.didSave = didSave
     }
 
@@ -186,6 +199,7 @@ struct QuickCaptureView: View {
         self.saveDraft = saveDraft
         showsCancel = true
         cleansUpOnDisappear = true
+        voiceCapture = nil
         self.didSave = didSave
     }
 
@@ -201,6 +215,14 @@ struct QuickCaptureView: View {
                         .frame(minHeight: 140)
                         .accessibilityLabel("What do you want to remember?")
                         .accessibilityIdentifier("capture-body")
+                    if let voiceCapture {
+                        Button {
+                            voiceCapture.wrappedValue = true
+                        } label: {
+                            Label("Voice Input", systemImage: "mic")
+                        }
+                        .accessibilityIdentifier("capture-voice-input")
+                    }
                 }
 
                 Section("Photo") {
@@ -278,6 +300,9 @@ struct QuickCaptureView: View {
             .onChange(of: selectedItems) { _, items in
                 guard !items.isEmpty else { return }
                 load(items)
+            }
+            .sheet(isPresented: voiceCapture ?? .constant(false)) {
+                VoiceCaptureView { draft.appendVoiceTranscript($0) }
             }
             .sheet(item: $cameraOperation) { operation in
                 CameraCaptureView(

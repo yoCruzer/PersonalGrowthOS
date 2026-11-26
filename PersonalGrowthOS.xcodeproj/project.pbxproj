@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AC5100000000000000000001 /* VoiceCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5000000000000000000001 /* VoiceCaptureView.swift */; };
+		AC5100000000000000000002 /* RecordTabLongPress.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5000000000000000000002 /* RecordTabLongPress.swift */; };
 4ED4077A370F8040EBA486F9 = {isa = PBXBuildFile; fileRef = 2BA462F4808C414EBD1FE77E; };
 825282BED2F9FF17F95E7031 = {isa = PBXBuildFile; fileRef = 009AD52545854BEF583BEBB3; };
 A6D0E1A294A6CC1AB5FEA01D = {isa = PBXBuildFile; fileRef = AFEF2F2780565668FF9FA453; };
@@ -171,6 +173,8 @@ CA0000000000000000000024 = {isa = PBXContainerItemProxy; containerPortal = H0000
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		AC5000000000000000000001 /* VoiceCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCaptureView.swift; sourceTree = "<group>"; };
+		AC5000000000000000000002 /* RecordTabLongPress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordTabLongPress.swift; sourceTree = "<group>"; };
 2BA462F4808C414EBD1FE77E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalGrowthOSTests/SyncBuildConfigurationTests.swift"; sourceTree = SOURCE_ROOT; };
 009AD52545854BEF583BEBB3 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalGrowthOSTests/SyncProductIntegrationTests.swift"; sourceTree = SOURCE_ROOT; };
 AFEF2F2780565668FF9FA453 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PersonalGrowthOSTests/SyncCommitBoundaryTests.swift"; sourceTree = SOURCE_ROOT; };
@@ -529,6 +533,8 @@ A3918C30D00CEB4D17928160,
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000016 /* QuickCaptureView.swift */,
+				AC5000000000000000000001 /* VoiceCaptureView.swift */,
+				AC5000000000000000000002 /* RecordTabLongPress.swift */,
 				A00000000000000000000017 /* EntryDetailView.swift */,
 				A00000000000000000000019 /* CameraCaptureView.swift */,
 			);
@@ -842,6 +848,8 @@ CB0000000000000000000101,
 				B00000000000000000000010 /* PersistenceFoundation.swift in Sources */,
 				B00000000000000000000011 /* MediaStore.swift in Sources */,
 				B00000000000000000000013 /* QuickCaptureView.swift in Sources */,
+				AC5100000000000000000001 /* VoiceCaptureView.swift in Sources */,
+				AC5100000000000000000002 /* RecordTabLongPress.swift in Sources */,
 				B00000000000000000000014 /* EntryDetailView.swift in Sources */,
 				B00000000000000000000015 /* ThumbnailStore.swift in Sources */,
 				B00000000000000000000016 /* CameraCaptureView.swift in Sources */,
@@ -985,6 +993,8 @@ PGOS_APS_ENVIRONMENT = development;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Capture photos you choose to save in your private entries.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use the microphone when you choose voice input. Speech is processed on this device.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turn your voice into editable text on this device.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1018,6 +1028,8 @@ PGOS_APS_ENVIRONMENT = production;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.lifestyle";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Capture photos you choose to save in your private entries.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Use the microphone when you choose voice input. Speech is processed on this device.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Turn your voice into editable text on this device.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (

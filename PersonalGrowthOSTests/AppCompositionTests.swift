@@ -851,3 +851,110 @@ extension AppCompositionTests {
         let attachment = XCTAttachment(image: shot); attachment.name = "Actual-period-grid-" + (chinese ? "Chinese" : "English"); attachment.lifetime = .keepAlways; add(attachment)
     }
 }
+
+@MainActor
+final class VoiceCaptureSessionTests: XCTestCase {
+    func testVoiceTranscriptAppendsToDraftAndPreservesPhoto() {
+        let draft = CaptureDraftState()
+        draft.body = "Typed paragraph\n"
+        let photo = MediaSource(
+            url: URL(fileURLWithPath: "/fixture/photo.png"),
+            originalFilename: "photo.png",
+            contentType: "image/png"
+        )
+        draft.appendCameraImage(photo)
+
+        draft.appendVoiceTranscript(" \n ")
+        XCTAssertEqual(draft.body, "Typed paragraph\n")
+        draft.appendVoiceTranscript("  中文转写。  ")
+        XCTAssertEqual(draft.body, "Typed paragraph\n中文转写。")
+        draft.appendVoiceTranscript("Another thought.")
+        XCTAssertEqual(draft.body, "Typed paragraph\n中文转写。\nAnother thought.")
+        XCTAssertEqual(draft.imageSources.map(\.url), [photo.url])
+    }
+
+    func testFinishWaitsForFinalTranscriptWithoutAppendingPartialTwice() async {
+        let input = TestVoiceInput()
+        let session = VoiceCaptureSession(input: input)
+        await start(session, input: input)
+        input.callbacks[0](.transcript("Quick", isFinal: false))
+        session.finish()
+        XCTAssertEqual(session.phase, .finishing)
+        XCTAssertEqual(input.stopCount, 1)
+        input.callbacks[0](.transcript("Quick capture.", isFinal: true))
+        XCTAssertEqual(session.phase, .accepted)
+        XCTAssertEqual(session.transcript, "Quick capture.")
+        input.callbacks[0](.transcript("Late duplicate", isFinal: true))
+        XCTAssertEqual(session.transcript, "Quick capture.")
+    }
+
+    func testCancelBeforePreparationDoesNotStartInput() async {
+        let input = TestVoiceInput()
+        let session = VoiceCaptureSession(input: input)
+        let started = expectation(description: "Cancelled speech input does not request access")
+        started.isInverted = true
+        input.didStart = { started.fulfill() }
+
+        session.start()
+        session.cancel()
+        await fulfillment(of: [started], timeout: 0.2)
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertTrue(input.callbacks.isEmpty)
+    }
+
+    func testCancelRejectsLateCallbacksAndInterruptionKeepsOnlyCurrentText() async {
+        let input = TestVoiceInput()
+        let session = VoiceCaptureSession(input: input)
+        await start(session, input: input)
+        input.callbacks[0](.transcript("Cancelled words", isFinal: false))
+        session.cancel()
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertEqual(session.transcript, "")
+
+        await start(session, input: input)
+        input.callbacks[0](.transcript("Stale words", isFinal: true))
+        XCTAssertEqual(session.phase, .listening)
+        XCTAssertEqual(session.transcript, "")
+        input.callbacks[1](.transcript("Keep these words", isFinal: false))
+        session.interrupt()
+        XCTAssertEqual(session.phase, .review)
+        input.callbacks[1](.transcript("Callback after interruption", isFinal: true))
+        session.finish()
+        XCTAssertEqual(session.phase, .accepted)
+        XCTAssertEqual(session.transcript, "Keep these words")
+    }
+
+    func testFinishingEmptySpeechDoesNotAcceptDraftText() async {
+        let input = TestVoiceInput()
+        let session = VoiceCaptureSession(input: input)
+        await start(session, input: input)
+        session.finish()
+        input.callbacks[0](.transcript(" \n ", isFinal: true))
+        XCTAssertEqual(session.phase, .failed(.noSpeech))
+        XCTAssertEqual(session.transcript, "")
+    }
+
+    private func start(_ session: VoiceCaptureSession, input: TestVoiceInput) async {
+        let started = expectation(description: "Speech input starts")
+        input.didStart = { started.fulfill() }
+        session.start()
+        await fulfillment(of: [started], timeout: 2)
+        XCTAssertEqual(session.phase, .listening)
+    }
+
+    private final class TestVoiceInput: VoiceCaptureInput {
+        var didStart: (() -> Void)?
+        var callbacks: [(VoiceCaptureEvent) -> Void] = []
+        var stopCount = 0
+
+        func start(receive: @escaping (VoiceCaptureEvent) -> Void) async throws {
+            callbacks.append(receive)
+            didStart?()
+        }
+
+        func stopListening() { stopCount += 1 }
+
+        // Retain old callbacks so tests can model late recognizer results.
+        func cancel() {}
+    }
+}

@@ -1,3 +1,11 @@
+# 随心 Log 语音输入 — 2026-11-26
+
+独立分支 `codex/voice-capture` 基于本机 `main` 的 `d05b0a9`。轻点原生「记录」进入图文草稿。长按该标签或点记录页麦克风启动实时预览，确认后按段追加文字，保存时沿用普通 Entry。拒绝权限、取消或没有可用转写时保留原草稿。
+
+语音在设备端识别，音频缓冲不写盘且不开启云端回退。确认的文字通过原有路径保存及进入可选同步和备份。主 App 提供简体中文和英文的语音界面及权限用途说明。原数据模型、迁移和备份格式继续使用。验证与真机边界见 [当前任务](CURRENT_TASK.md#随心-log-语音输入--2026-11-26)。
+
+---
+
 > 2026-11-21 PR #21 最终复核。修复三方同名标签逐个改名，以及删除重复事实前遗漏并发版本引用的问题。当前候选在 Xcode 27.2、iOS 27.0 的 PGOS-Release21-Audit 模拟器完成整个 PersonalGrowthOSTests，737/737 通过，0 跳过，含真实 32 MB 隔离卷。命令为 `xcodebuild test -scheme PersonalGrowthOS -only-testing:PersonalGrowthOSTests -parallel-testing-enabled NO`，结果在 `/private/tmp/pgos-1121-unit.xcresult`。PR #21 已合并至 main（a1f29f8）。Owner 决定跨 UUID 身份冲突、恢复工作区重连这两项真实双设备 CloudKit 专项人工验证本轮主动跳过（NOT_RUN），无需另行安排；自动化回归通过。合并与最终 CI 结果见 [PR #21](https://github.com/yoCruzer/PersonalGrowthOS/pull/21)。App Store 1.0 (21) 的发行源码为 `321219f61fd2dedf3be69d6f49c3af23896cccd4`。
 
 > 2026-11-15 同步加固完成：`FIX_COMPLETE / CANDIDATE_VERIFIED / NOT_RELEASED`。跨 UUID 冲突保真处理、恢复工作区发现/空库连接、超万条历史投影与发送已修复。本机 735/735＋恢复 E2E 1/1、UI 3/3、基础包 87/87、unsigned Release 通过。产品源码 440197d；验证候选 776cc4c 的独立 CI 全部 SUCCESS：Unit 735 PASS/1 SKIP（低空间本机实跑通过）、Smoke 8/8、Release、基础包及 32 项打包防护。四份官方 ZIP 与完整源码树已核验。后续仅文档证据；停代码审阅/发行验收边界，真实云/双设备仍 NOT_RUN。详见 [SYNC_RESILIENCE_20261115_ZH.md](SYNC_RESILIENCE_20261115_ZH.md) 和 [Draft PR21](https://github.com/yoCruzer/PersonalGrowthOS/pull/21)；下方上一批结论保留为历史。

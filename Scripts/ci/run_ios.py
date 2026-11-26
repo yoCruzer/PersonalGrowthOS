@@ -85,6 +85,7 @@ else:
     else:
         args += ['-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/' + name for name in [
             'testUITestingLaunchShowsAppShell', 'testCoreShellRemainsOperableAtLargestAccessibilityTextSize',
+            'testVoiceCaptureFromNativeRecordTabSavesFinalText',
             'testUIReadabilityChineseDefaultAndLargerText', 'testUIReadabilityEnglishDefault',
             'testRepeatableHabitCounterIncrementsDecrementsAndPersists',
             'testICloudSettingsStartOffAndRequireExplicitConsent', 'testPausedSyncKeepsEveryTabAndSettingsOperable', 'testICloudSyncChineseConsentCompletionAndProgressAreLocalized']]

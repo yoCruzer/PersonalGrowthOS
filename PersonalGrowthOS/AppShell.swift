@@ -54,6 +54,7 @@ struct AppShell: View {
     @State private var externalRouter = ImportantDayExternalRouter.shared
     @State private var presentedImportantDay: ImportantDayExternalRoute?
     @State private var selectedTab: AppTab = .today
+    @State private var isShowingVoiceCapture = false
     @State private var isShowingStorage = false
     @State private var reminderSettingsIntents=ReminderSettingsIntents()
     @AppStorage("dailyRecordingReminderEnabled") private var dailySettingsReminderEnabled=false
@@ -96,12 +97,13 @@ struct AppShell: View {
             QuickCaptureView(
                 mediaStore: container.mediaStore,
                 showsCancel: false,
-                cleansUpOnDisappear: false
+                cleansUpOnDisappear: false,
+                voiceCapture: $isShowingVoiceCapture
             ) { _ in
                 selectedTab = .timeline
             }
             .safeAreaInset(edge: .bottom) { VStack(spacing: 0) { SleepFeedbackView(); ImportantDayReminderFeedbackView(); TodoReminderFeedbackView() } }
-            .tabItem { Label("Record", systemImage: "plus.circle.fill") }
+            .tabItem { Label("Record", systemImage: RecordTabLongPress.recordSymbol) }
             .tag(AppTab.record)
 
             NavigationStack {
@@ -123,6 +125,12 @@ struct AppShell: View {
             .safeAreaInset(edge: .bottom) { VStack(spacing: 0) { SleepFeedbackView(); ImportantDayReminderFeedbackView(); TodoReminderFeedbackView() } }
             .tabItem { Label("Library", systemImage: "books.vertical") }
             .tag(AppTab.library)
+        }
+        .background {
+            RecordTabLongPress {
+                selectedTab = .record
+                isShowingVoiceCapture = true
+            }
         }
         .accessibilityIdentifier("app-shell")
         #if DEBUG
