@@ -104,6 +104,15 @@ struct PersonalGrowthOSApp: App {
                 try container.modelContainer.mainContext.save()
             }
             if configuration.launchMode == .uiTesting, configuration.resetDataOnLaunch,
+               ProcessInfo.processInfo.arguments.contains("-PGOSSearchTypingFixture") {
+                let context = container.modelContainer.mainContext
+                for index in 0..<10_000 {
+                    let title = index == 9_998 ? "Walk amber" : index == 9_999 ? "Walk azure" : nil
+                    context.insert(Entry(title: title, body: "第\(index)天，晚上散步后想记住一件小事。", createdAt: Date(timeIntervalSince1970: Double(index))))
+                    if index % 1000 == 999 { try context.save() }
+                }
+            }
+            if configuration.launchMode == .uiTesting, configuration.resetDataOnLaunch,
                ProcessInfo.processInfo.arguments.contains("-PGOSImportantDaysTest") {
                 try ImportantDayUITestFixture.seed(context: container.modelContainer.mainContext, mediaStore: container.mediaStore)
             }

@@ -1054,6 +1054,59 @@ final class HabitFoundationTests: XCTestCase {
         ])
     }
 
+    func testPhotoPreviewFitsZoomsAndKeepsLongScreenshotDetailWithinDecodeBudget() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+        defer { try? FileManager.default.removeItem(at: url) }
+        for size in [CGSize(width: 4000, height: 3000), CGSize(width: 720, height: 1280),
+                     CGSize(width: 600, height: 9000)] {
+            let renderer = UIGraphicsImageRenderer(size: size, format: format)
+            try renderer.jpegData(withCompressionQuality: 0.8) { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                UIColor.systemBlue.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 4, height: size.height))
+                for y in stride(from: 0, to: Int(size.height), by: 160) {
+                    (("Screenshot row " + String(y)) as NSString).draw(at: CGPoint(x: 8, y: y),
+                        withAttributes: [.font: UIFont.systemFont(ofSize: 24)])
+                }
+            }.write(to: url)
+            let image = try XCTUnwrap(ThumbnailStore.previewImage(at: url))
+            let pixels = try XCTUnwrap(image.cgImage)
+            let bytes = pixels.bytesPerRow * pixels.height
+            print("Preview source=\(size) decoded=\(pixels.width)x\(pixels.height) bytes=\(bytes)")
+            XCTAssertLessThanOrEqual(pixels.width * pixels.height, 8_000_000)
+            if size.height == 9000 { XCTAssertEqual(pixels.height, 9000) }
+
+            let scroll = PhotoZoomView(frame: CGRect(x: 0, y: 0, width: 360, height: 720))
+            scroll.display(image)
+            scroll.layoutIfNeeded()
+            let fitted = scroll.contentSize
+            XCTAssertLessThanOrEqual(fitted.width, 360.01)
+            XCTAssertLessThanOrEqual(fitted.height, 720.01)
+            XCTAssertEqual(fitted.width / fitted.height, image.size.width / image.size.height, accuracy: 0.001)
+            scroll.setZoomScale(scroll.maximumZoomScale, animated: false)
+            scroll.layoutIfNeeded()
+            XCTAssertGreaterThanOrEqual(scroll.contentSize.width, 359.99)
+            let bottomRight = CGPoint(x: scroll.contentSize.width - scroll.bounds.width,
+                                      y: scroll.contentSize.height - scroll.bounds.height)
+            scroll.setContentOffset(bottomRight, animated: false)
+            // UIScrollView rounds the settled offset to a physical pixel.
+            XCTAssertEqual(scroll.contentOffset.x, bottomRight.x, accuracy: 0.5)
+            XCTAssertEqual(scroll.contentOffset.y, bottomRight.y, accuracy: 0.5)
+            scroll.setZoomScale(1, animated: false)
+            scroll.layoutIfNeeded()
+            XCTAssertEqual(scroll.contentSize.width, fitted.width, accuracy: 1)
+            XCTAssertEqual(scroll.contentSize.height, fitted.height, accuracy: 1)
+            scroll.setZoomScale(3, animated: false)
+            scroll.bounds.size = CGSize(width: 720, height: 360)
+            scroll.layoutIfNeeded()
+            XCTAssertEqual(scroll.zoomScale, 3, accuracy: 0.01)
+        }
+    }
+
     func testTimelineImagePresentationFitsLandscapePortraitSquareAndLongImagesWithoutCropping() {
         XCTAssertEqual(TimelineImagePresentation.contentMode, .fit)
         XCTAssertEqual(

@@ -48,7 +48,13 @@ final class VoiceCaptureSession: ObservableObject {
     }
 
     func start() {
-        cancel()
+        switch phase {
+        case .idle, .failed:
+            break
+        default:
+            return
+        }
+        transcript = ""
         let attempt = UUID()
         self.attempt = attempt
         phase = .preparing
@@ -101,6 +107,13 @@ final class VoiceCaptureSession: ObservableObject {
         }
     }
 
+    func sceneDidChange(to scenePhase: ScenePhase) {
+        if scenePhase == .background
+            || (scenePhase == .inactive && (phase == .listening || phase == .finishing)) {
+            interrupt()
+        }
+    }
+
     func cancel() {
         endAttempt()
         transcript = ""
@@ -143,10 +156,11 @@ final class VoiceCaptureSession: ObservableObject {
 
 @MainActor
 private final class OnDeviceSpeechInput: VoiceCaptureInput {
-    private let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?
     private var recognizer: SFSpeechRecognizer?
-    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var audioInput: SpeechAudioInput?
     private var recognition: SFSpeechRecognitionTask?
+    private var engineConfigurationObserver: NSObjectProtocol?
     private var hasTap = false
     private var isAudioSessionActive = false
 
@@ -163,14 +177,26 @@ private final class OnDeviceSpeechInput: VoiceCaptureInput {
         guard speechPermission == .authorized, await AVAudioApplication.requestRecordPermission() else {
             throw VoiceCaptureFailure.permissionDenied
         }
+        // System permission prompts may briefly take the app out of the foreground.
+        if UIApplication.shared.applicationState != .active {
+            let activation = NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification)
+            if UIApplication.shared.applicationState != .active {
+                for await _ in activation { break }
+            }
+        }
         try Task.checkCancellation()
-        guard recognizer.isAvailable else { throw VoiceCaptureFailure.unavailable }
+        guard UIApplication.shared.applicationState == .active else { throw VoiceCaptureFailure.interrupted }
+        guard recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else {
+            throw VoiceCaptureFailure.unavailable
+        }
 
         let audioSession = AVAudioSession.sharedInstance()
         try audioSession.setCategory(.record, mode: .measurement)
         try audioSession.setActive(true)
         isAudioSessionActive = true
 
+        let engine = AVAudioEngine()
+        self.engine = engine
         let microphone = engine.inputNode
         let format = microphone.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else {
@@ -182,12 +208,19 @@ private final class OnDeviceSpeechInput: VoiceCaptureInput {
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
         request.taskHint = .dictation
-        self.request = request
+        let audioInput = SpeechAudioInput(request)
+        self.audioInput = audioInput
 
-        microphone.installTap(onBus: 0, bufferSize: 1024, format: format, block: Self.audioTap(for: request))
+        microphone.installTap(onBus: 0, bufferSize: 1024, format: format, block: audioInput.tap)
         hasTap = true
         engine.prepare()
         try engine.start()
+        engineConfigurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
+        ) { _ in
+            // Audio hardware can stop the engine before Speech produces a terminal callback.
+            DispatchQueue.main.async { receive(.interrupted) }
+        }
 
         self.recognizer = recognizer
         recognition = recognizer.recognitionTask(with: request) { result, error in
@@ -201,19 +234,19 @@ private final class OnDeviceSpeechInput: VoiceCaptureInput {
         }
     }
 
-    // AVAudioEngine calls the tap on its audio thread.
-    private nonisolated static func audioTap(for request: SFSpeechAudioBufferRecognitionRequest) -> AVAudioNodeTapBlock {
-        { buffer, _ in request.append(buffer) }
-    }
-
     func stopListening() {
-        if hasTap {
+        if let engineConfigurationObserver {
+            NotificationCenter.default.removeObserver(engineConfigurationObserver)
+            self.engineConfigurationObserver = nil
+        }
+        if let engine, hasTap {
             engine.stop()
             engine.inputNode.removeTap(onBus: 0)
-            hasTap = false
         }
-        request?.endAudio()
-        request = nil
+        hasTap = false
+        engine = nil
+        audioInput?.end()
+        audioInput = nil
         if isAudioSessionActive {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             isAudioSessionActive = false
@@ -225,6 +258,32 @@ private final class OnDeviceSpeechInput: VoiceCaptureInput {
         recognition?.cancel()
         recognition = nil
         recognizer = nil
+    }
+}
+
+// Serializes the audio-thread callback with finalization on the main thread.
+private final class SpeechAudioInput {
+    private let lock = NSLock()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+
+    init(_ request: SFSpeechAudioBufferRecognitionRequest) {
+        self.request = request
+    }
+
+    var tap: AVAudioNodeTapBlock {
+        { [self] buffer, _ in
+            guard lock.try() else { return }
+            defer { lock.unlock() }
+            request?.append(buffer)
+        }
+    }
+
+    func end() {
+        lock.lock()
+        let request = self.request
+        self.request = nil
+        lock.unlock()
+        request?.endAudio()
     }
 }
 
@@ -254,7 +313,7 @@ struct VoiceCaptureView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     status
-                    if !session.transcript.isEmpty {
+                    if scenePhase == .active, !session.transcript.isEmpty {
                         Text(verbatim: session.transcript)
                             .font(.body)
                             .textSelection(.enabled)
@@ -299,12 +358,18 @@ struct VoiceCaptureView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { session.interrupt() }
+            session.sceneDidChange(to: phase)
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
             .receive(on: RunLoop.main)) { notification in
             let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            if type == AVAudioSession.InterruptionType.began.rawValue { session.interrupt() }
+            if type == AVAudioSession.InterruptionType.began.rawValue, session.phase == .listening {
+                session.interrupt()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+            .receive(on: RunLoop.main)) { _ in
+            session.interrupt()
         }
     }
 

@@ -1,3 +1,11 @@
+# 随心log 语音输入发行审计 — 2026-11-28
+
+Owner 要求完成代码审计后再发 TestFlight。语音分支合入最后一个远端 TestFlight 标记的源码 `4191224`，沿用版本 1.0.1。音频输入在应用回到前台后才启动。离开前台、音频引擎重配置或媒体服务重启时停止采音，已转写文字留待用户确认。采音与结束信号串行交接，同一次会话不会重复请求权限或接受旧回调。
+
+核对候选与前一个 TestFlight 源码的持久化和应用身份边界。当前测试、失败记录和发行门见 [CURRENT_TASK.md](CURRENT_TASK.md)。以下保留旧交接。
+
+---
+
 # 随心 Log 语音输入 — 2026-11-26
 
 独立分支 `codex/voice-capture` 基于本机 `main` 的 `d05b0a9`。轻点原生「记录」进入图文草稿。长按该标签或点记录页麦克风启动实时预览，确认后按段追加文字，保存时沿用普通 Entry。拒绝权限、取消或没有可用转写时保留原草稿。
@@ -5,6 +13,22 @@
 语音在设备端识别，音频缓冲不写盘且不开启云端回退。确认的文字通过原有路径保存及进入可选同步和备份。主 App 提供简体中文和英文的语音界面及权限用途说明。原数据模型、迁移和备份格式继续使用。验证与真机边界见 [当前任务](CURRENT_TASK.md#随心-log-语音输入--2026-11-26)。
 
 ---
+
+## 2026-11-22 资料库和待办中心
+
+基于第三批通过 CI 的 `358901e`，资料库区分按周查看历史与自选时段写回顾。待办统计可在当前页切换、恢复先前筛选，普通保存反馈可自行收起，需要处理的提醒继续可见。具体行为与验收见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。
+
+## 2026-11-22 照片预览与成长页入口
+
+第三批在记录详情的照片预览支持捏合缩放、平移与双击还原，成长页八个目的地按用途分成三组，保留各自的入口、说明与计数。基于第二批通过 CI 的 `9b65c42`。本机对照、位图预算与真机待验项见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。
+
+## 2026-11-22 退出保护与搜索响应
+
+首轮提交 `7c38b03` 已通过[独立 iOS 回归](https://github.com/yoCruzer/PersonalGrowthOS/actions/runs/44973833056)。第二批在同一分支补齐待办及重要日子的退出保护，时间线和资料库搜索共用会话内后台索引。新建、预填、已有项目、连续新增、编辑后返回以及万条合成记录的验证见[本轮体验记录](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。设置页快速记录保留。
+
+## 2026-11-22 随心log 1.0.1（23）体验审查
+
+发行标签对应 `3be8223`，Owner 选择发行源码模拟器作为本轮起点。本地分支 `codex/suixinlog-ux-20261122` 的产品提交为 `b7f67de`、`04ce3ea`。五个主标签及相关设置、模块、恢复和分享路径的发现与截图见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。本批修复 4 项 P1、6 项 P2，包含财务遮挡后屏外无障碍金额残留、误退丢稿、标签删除确认、待办行被反馈挡住。测试使用合成库，单测包含 32 MB 隔离卷。各运行及具体局限见[验证记录](Evidence/ExperienceBuild23/runs.json)。
 
 > 2026-11-21 PR #21 最终复核。修复三方同名标签逐个改名，以及删除重复事实前遗漏并发版本引用的问题。当前候选在 Xcode 27.2、iOS 27.0 的 PGOS-Release21-Audit 模拟器完成整个 PersonalGrowthOSTests，737/737 通过，0 跳过，含真实 32 MB 隔离卷。命令为 `xcodebuild test -scheme PersonalGrowthOS -only-testing:PersonalGrowthOSTests -parallel-testing-enabled NO`，结果在 `/private/tmp/pgos-1121-unit.xcresult`。PR #21 已合并至 main（a1f29f8）。Owner 决定跨 UUID 身份冲突、恢复工作区重连这两项真实双设备 CloudKit 专项人工验证本轮主动跳过（NOT_RUN），无需另行安排；自动化回归通过。合并与最终 CI 结果见 [PR #21](https://github.com/yoCruzer/PersonalGrowthOS/pull/21)。App Store 1.0 (21) 的发行源码为 `321219f61fd2dedf3be69d6f49c3af23896cccd4`。
 

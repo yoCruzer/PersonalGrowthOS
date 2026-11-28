@@ -21,48 +21,55 @@ struct GrowthView: View {
                     Button("Retry") { refreshCounts() }
                 }
             }
-            NavigationLink {
-                HabitsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-            } label: {
-                ModuleEntryRow(title: String(localized: "Habits"), subtitle: String(localized: "Small habits, day by day"),
-                    systemImage: "repeat", value: counts.map { String(localized: "\($0.habits) active habits") })
-            }.accessibilityIdentifier("growth-habits")
-            NavigationLink {
-                GoalsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-            } label: {
-                ModuleEntryRow(title: String(localized: "Goals and Flags"), subtitle: String(localized: "Make room for what matters"),
-                    systemImage: "target", value: counts.map { String(localized: "\($0.goals) active goals") })
-            }.accessibilityIdentifier("growth-goals")
-            NavigationLink { WeightHistoryView() } label: {
-                ModuleEntryRow(title: String(localized: "Weight"), subtitle: String(localized: "Record weight, see the trend"),
-                    systemImage: "scalemass", value: counts.map { String(localized: "\($0.weightDays) recorded days") })
-            }.accessibilityIdentifier("growth-weight")
-            NavigationLink {
-                SleepHubView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-            } label: {
-                ModuleEntryRow(title: String(localized: "Sleep and Routine"), subtitle: String(localized: "Recall last night, understand your routine"),
-                    systemImage: "moon.zzz", value: counts.map { String(localized: "\($0.sleepNights) recorded nights") })
-            }.accessibilityIdentifier("growth-sleep")
-            NavigationLink { NetWorthHubView() } label: {
-                ModuleEntryRow(title: String(localized: "Household net worth"), subtitle: String(localized: "Regular snapshots of your family's finances"),
-                    systemImage: "chart.line.uptrend.xyaxis", value: netWorthCount.map { $0 == 0 ? String(localized: "No snapshots yet") : String(localized: "\($0) snapshots") })
-            }.accessibilityIdentifier("growth-net-worth")
-            NavigationLink { InvestmentHubView() } label: {
-                ModuleEntryRow(title: String(localized: "Time investment"), subtitle: String(localized: "Record effort, see it add up"),
-                    systemImage: "timer", value: counts.map { String(localized: "\($0.activities) activities") })
-            }.accessibilityIdentifier("growth-investment")
-            NavigationLink {
-                ImportantDaysView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-            } label: {
-                ModuleEntryRow(title: String(localized: "Important Days"), subtitle: String(localized: "Remember anticipation and milestones"),
-                    systemImage: "calendar", value: counts.map { String(localized: "\($0.importantDays) days") })
-            }.accessibilityIdentifier("growth-important-days")
-            NavigationLink {
-                QuietWinsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-            } label: {
-                ModuleEntryRow(title: String(localized: "Quiet Wins"), subtitle: String(localized: "Look at all you've done"), systemImage: "leaf")
-            }.accessibilityIdentifier("growth-quiet-wins")
+            Section("Daily tracking") {
+                NavigationLink {
+                    HabitsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+                } label: {
+                    ModuleEntryRow(title: String(localized: "Habits"), subtitle: String(localized: "Small habits, day by day"),
+                        systemImage: "repeat", value: counts.map { String(localized: "\($0.habits) active habits") })
+                }.accessibilityIdentifier("growth-habits")
+                NavigationLink { WeightHistoryView() } label: {
+                    ModuleEntryRow(title: String(localized: "Weight"), subtitle: String(localized: "Record weight, see the trend"),
+                        systemImage: "scalemass", value: counts.map { String(localized: "\($0.weightDays) recorded days") })
+                }.accessibilityIdentifier("growth-weight")
+                NavigationLink {
+                    SleepHubView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+                } label: {
+                    ModuleEntryRow(title: String(localized: "Sleep and Routine"), subtitle: String(localized: "Recall last night, understand your routine"),
+                        systemImage: "moon.zzz", value: counts.map { String(localized: "\($0.sleepNights) recorded nights") })
+                }.accessibilityIdentifier("growth-sleep")
+                NavigationLink { InvestmentHubView() } label: {
+                    ModuleEntryRow(title: String(localized: "Time investment"), subtitle: String(localized: "Record effort, see it add up"),
+                        systemImage: "timer", value: counts.map { String(localized: "\($0.activities) activities") })
+                }.accessibilityIdentifier("growth-investment")
+            }
+            Section("Reviews and snapshots") {
+                NavigationLink {
+                    QuietWinsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+                } label: {
+                    ModuleEntryRow(title: String(localized: "Quiet Wins"), subtitle: String(localized: "Look at all you've done"), systemImage: "leaf")
+                }.accessibilityIdentifier("growth-quiet-wins")
+                NavigationLink { NetWorthHubView() } label: {
+                    ModuleEntryRow(title: String(localized: "Household net worth"), subtitle: String(localized: "Regular snapshots of your family's finances"),
+                        systemImage: "chart.line.uptrend.xyaxis", value: netWorthCount.map { $0 == 0 ? String(localized: "No snapshots yet") : String(localized: "\($0) snapshots") })
+                }.accessibilityIdentifier("growth-net-worth")
+            }
+            Section("Goals and milestones") {
+                NavigationLink {
+                    GoalsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+                } label: {
+                    ModuleEntryRow(title: String(localized: "Goals and Flags"), subtitle: String(localized: "Make room for what matters"),
+                        systemImage: "target", value: counts.map { String(localized: "\($0.goals) active goals") })
+                }.accessibilityIdentifier("growth-goals")
+                NavigationLink {
+                    ImportantDaysView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+                } label: {
+                    ModuleEntryRow(title: String(localized: "Important Days"), subtitle: String(localized: "Remember anticipation and milestones"),
+                        systemImage: "calendar", value: counts.map { String(localized: "\($0.importantDays) days") })
+                }.accessibilityIdentifier("growth-important-days")
+            }
         }
+        .listSectionSpacing(.compact)
         .navigationTitle("Growth").accessibilityIdentifier("growth-view")
         .onAppear { refreshCounts() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { notification in

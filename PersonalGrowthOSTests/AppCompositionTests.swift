@@ -924,6 +924,41 @@ final class VoiceCaptureSessionTests: XCTestCase {
         XCTAssertEqual(session.transcript, "Keep these words")
     }
 
+    func testInactiveSceneStopsListeningAndKeepsTextForExplicitConfirmation() async {
+        let input = TestVoiceInput()
+        let session = VoiceCaptureSession(input: input)
+        await start(session, input: input)
+        input.callbacks[0](.transcript("Before leaving", isFinal: false))
+
+        session.sceneDidChange(to: .inactive)
+        XCTAssertEqual(session.phase, .review)
+        XCTAssertEqual(input.cancelCount, 1)
+
+        session.sceneDidChange(to: .background)
+        session.sceneDidChange(to: .active)
+        input.callbacks[0](.transcript("After leaving", isFinal: true))
+        XCTAssertEqual(session.phase, .review)
+        XCTAssertEqual(session.transcript, "Before leaving")
+
+        session.finish()
+        XCTAssertEqual(session.phase, .accepted)
+        XCTAssertEqual(session.transcript, "Before leaving")
+    }
+
+    func testPreparingIgnoresTransientInactivityButCancelsOnBackground() async {
+        let input = TestVoiceInput()
+        let session = VoiceCaptureSession(input: input)
+        session.start()
+        session.sceneDidChange(to: .inactive)
+        XCTAssertEqual(session.phase, .preparing)
+        session.start()
+        XCTAssertEqual(session.phase, .preparing)
+        session.sceneDidChange(to: .background)
+        XCTAssertEqual(session.phase, .failed(.interrupted))
+        XCTAssertEqual(input.cancelCount, 1)
+        XCTAssertTrue(input.callbacks.isEmpty)
+    }
+
     func testFinishingEmptySpeechDoesNotAcceptDraftText() async {
         let input = TestVoiceInput()
         let session = VoiceCaptureSession(input: input)
@@ -946,6 +981,7 @@ final class VoiceCaptureSessionTests: XCTestCase {
         var didStart: (() -> Void)?
         var callbacks: [(VoiceCaptureEvent) -> Void] = []
         var stopCount = 0
+        var cancelCount = 0
 
         func start(receive: @escaping (VoiceCaptureEvent) -> Void) async throws {
             callbacks.append(receive)
@@ -955,6 +991,6 @@ final class VoiceCaptureSessionTests: XCTestCase {
         func stopListening() { stopCount += 1 }
 
         // Retain old callbacks so tests can model late recognizer results.
-        func cancel() {}
+        func cancel() { cancelCount += 1 }
     }
 }

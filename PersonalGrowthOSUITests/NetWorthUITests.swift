@@ -88,6 +88,32 @@ final class NetWorthUITests: XCTestCase {
         app.activate();XCTAssertEqual(app.staticTexts["net-worth-main"].label,"••••");shot(app,"V6-background-return-hidden")
         XCTAssertFalse(app.debugDescription.contains("123,456.78"))
     }
+    func testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest() {
+        let app = launch(["-PGOSNetWorthFixture", "-PGOSNetWorthOneItem"], chinese: true)
+        open(app, chinese: true)
+        let history = app.buttons["查看全部盘点与金额"]
+        reveal(history, app)
+        history.tap()
+        let date = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2026-10-31")).firstMatch
+        date.tap()
+        let detail = app.navigationBars["快照明细"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.debugDescription.contains("111,000.00"))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.debugDescription.contains("111,000.00"))
+        detail.buttons.element(boundBy: 0).tap()
+        XCTAssertFalse(app.debugDescription.contains("111,000.00"))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertEqual(app.staticTexts["net-worth-main"].label, "••••")
+        XCTAssertFalse(app.debugDescription.contains("111,000.00"))
+        app.buttons["net-worth-privacy"].tap()
+        XCTAssertEqual(app.staticTexts["net-worth-main"].label, "111,000.00")
+        let category = app.buttons["net-worth-category-cash"]
+        reveal(category, app)
+        XCTAssertTrue(category.label.contains("111,000.00"))
+    }
     func testChineseDarkOverview() {
         let app=launch(["-PGOSNetWorthFixture"],chinese:true);open(app,chinese:true);shot(app,"V3-dark-overview")
         app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.8)).press(forDuration:0.1,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.4)))
@@ -119,6 +145,22 @@ final class NetWorthUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["2026-10-31"].waitForExistence(timeout:5));XCTAssertTrue(app.staticTexts["测试银行存款"].exists)
         XCTAssertTrue(app.staticTexts["111,000.00"].exists)
         XCTAssertFalse(app.staticTexts["测试住房估值"].exists);shot(app,"V9-latest-category")
+        let detail = app.navigationBars["快照明细"]
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.debugDescription.contains("111,000.00"))
+        detail.buttons.element(boundBy: 0).tap()
+        app.buttons["net-worth-privacy"].tap()
+        reveal(chart, app)
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.45)).tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.debugDescription.contains("111,000.00"))
+        detail.buttons["完成"].tap()
+        XCTAssertEqual(app.staticTexts["net-worth-main"].label, "••••")
     }
     func testChartCorrectionAndDeletionRefreshOverview() {
         let app=launch(["-PGOSNetWorthFixture","-PGOSNetWorthOneItem"],chinese:true);open(app,chinese:true)

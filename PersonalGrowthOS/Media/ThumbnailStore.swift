@@ -36,9 +36,27 @@ final class ThumbnailStore {
 
     static func downsampledImage(at url: URL, maximumPixelSize: Int) -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return downsample(source, maximumPixelSize: maximumPixelSize)
+    }
+
+    static func previewImage(at url: URL) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Double,
+              let height = properties[kCGImagePropertyPixelHeight] as? Double,
+              width > 0, height > 0 else { return nil }
+        // Budget by area so a tall screenshot can keep more lines at readable resolution.
+        let scale = min(1, (8_000_000 / (width * height)).squareRoot())
+        let edge = max(1, Int(min(16_384, max(width, height) * scale)))
+        return downsample(source, maximumPixelSize: edge, decodeImmediately: true)
+    }
+
+    private static func downsample(_ source: CGImageSource, maximumPixelSize: Int,
+                                   decodeImmediately: Bool = false) -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: decodeImmediately,
             kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize
         ]
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {

@@ -18,6 +18,22 @@ extension TodoFilter {
     }
 }
 
+private enum TodoHubList: Hashable {
+    case all, unclassified, list(UUID)
+
+    var id: UUID? {
+        if case let .list(id) = self { return id }
+        return nil
+    }
+}
+
+private struct TodoHubFilters: Equatable {
+    var view: TodoFilter = .today
+    var status: TodoStatusFilter = .open
+    var list: TodoHubList = .all
+    var query = ""
+}
+
 struct TodoHubView: View {
     let mediaStore: MediaStore
     let thumbnailStore: ThumbnailStore
@@ -25,11 +41,9 @@ struct TodoHubView: View {
     @Environment(TodoReminderCoordinator.self) private var reminders
     @Query private var tasks: [TodoTask]
     @Query(sort: \TodoList.createdAt) private var lists: [TodoList]
-    @State private var filter: TodoFilter
-    @State private var statusFilter: TodoStatusFilter = .open
-    @State private var listID: UUID?
-    @State private var unclassifiedOnly = false
-    @State private var query = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var filters = TodoHubFilters()
+    @State private var previousFilters: TodoHubFilters?
     @State private var adding = false
     @State private var managingLists = false
     @State private var message: String?
@@ -37,62 +51,80 @@ struct TodoHubView: View {
     @State private var referenceDate = Date()
     @Environment(\.scenePhase) private var scenePhase
 
-    init(mediaStore: MediaStore, thumbnailStore: ThumbnailStore, initialFilter: TodoFilter = .today) {
-        self.mediaStore = mediaStore; self.thumbnailStore = thumbnailStore
-        _filter = State(initialValue: initialFilter)
+    private var listTitle: String {
+        switch filters.list {
+        case .all: String(localized: "All Lists")
+        case .unclassified: String(localized: "Unclassified")
+        case .list(let id): lists.first { $0.id == id }?.name ?? String(localized: "All Lists")
+        }
     }
+
+    private var resultTitle: String {
+        var conditions = [filters.view.label]
+        if filters.view == .all { conditions.append(filters.status.label) }
+        if filters.list != .all { conditions.append(listTitle) }
+        return conditions.joined(separator: " · ")
+    }
+
     private var visible: [TodoTask] {
         TodoQuery.sorted(tasks.filter {
-            TodoQuery.matches($0, filter: filter, now: referenceDate, status: statusFilter,
-                              listID: listID, unclassifiedOnly: unclassifiedOnly, keyword: query)
+            TodoQuery.matches($0, filter: filters.view, now: referenceDate, status: filters.status,
+                              listID: filters.list.id, unclassifiedOnly: filters.list == .unclassified, keyword: filters.query)
         })
     }
 
     var body: some View {
+        let results = visible
         List {
-            Section("Task Summary") {
-                statistic(.completedToday, id: "todo-stat-today")
-                statistic(.completedWeek, id: "todo-stat-week")
-                statistic(.open, id: "todo-stat-open")
-                statistic(.overdue, id: "todo-stat-overdue")
-            }
+            if previousFilters == nil { taskSummary }
             Section {
-                Picker("View", selection: $filter) {
-                    ForEach([TodoFilter.today, .upcoming, .all], id: \.self) { value in
-                        Text(value.label).tag(value)
-                    }
-                    if ![TodoFilter.today, .upcoming, .all].contains(filter) {
-                        Text(filter.label).tag(filter)
+                Picker("View", selection: Binding(get: { filters.view }, set: selectView)) {
+                    ForEach([TodoFilter.today, .upcoming, .all, .completedToday, .completedWeek, .open, .overdue], id: \.self) {
+                        Text($0.label).tag($0)
                     }
                 }.accessibilityIdentifier("todo-filter")
-                if filter == .all {
-                    Picker("Task Status", selection: $statusFilter) {
+                if filters.view == .all {
+                    Picker("Task Status", selection: $filters.status) {
                         ForEach(TodoStatusFilter.allCases, id: \.self) { value in Text(value.label).tag(value) }
                     }.pickerStyle(.menu).accessibilityIdentifier("todo-status-filter")
                 }
                 Menu {
-                    Button("All Lists") { listID = nil; unclassifiedOnly = false }
-                    Button("Unclassified") { listID = nil; unclassifiedOnly = true }
-                    ForEach(lists) { list in Button(list.name) { listID = list.id; unclassifiedOnly = false } }
+                    Picker("List", selection: $filters.list) {
+                        Text("All Lists").tag(TodoHubList.all)
+                        Text("Unclassified").tag(TodoHubList.unclassified)
+                        ForEach(lists) { list in Text(list.name).tag(TodoHubList.list(list.id)) }
+                    }.pickerStyle(.inline)
                     Button("Manage Lists") { managingLists = true }
                 } label: {
-                    LabeledContent("List", value: unclassifiedOnly ? String(localized: "Unclassified") : lists.first { $0.id == listID }?.name ?? String(localized: "All Lists"))
+                    LabeledContent("List", value: listTitle)
                 }.accessibilityIdentifier("todo-list-filter")
+                if let previousFilters {
+                    Button("Restore previous filters") {
+                        filters = previousFilters
+                        self.previousFilters = nil
+                    }.accessibilityIdentifier("todo-restore-filters")
+                }
             }
-            Section(filter == .all ? "\(filter.label) · \(statusFilter.label)" : filter.label) {
-                if visible.isEmpty {
+            Section(resultTitle) {
+                if results.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(query.isEmpty ? String(localized: "No tasks in this view") : String(localized: "No matching tasks"))
-                        if filter == .today || filter == .upcoming {
+                        Text(filters.query.isEmpty ? String(localized: "No tasks in this view") : String(localized: "No matching tasks"))
+                        if filters.view == .today || filters.view == .upcoming {
                             Text("Undated tasks are in All Todos. Add a planned day to see them in Today or Upcoming.")
                                 .font(.caption).foregroundStyle(.secondary)
-                        } else if filter == .all {
+                        } else if filters.view == .all {
                             Text("Change the status, list or search to see other tasks.").font(.caption).foregroundStyle(.secondary)
                         }
+                        if !tasks.isEmpty {
+                            Button("Show all tasks") {
+                                filters = TodoHubFilters(view: .all, status: .all)
+                                previousFilters = nil
+                            }.accessibilityIdentifier("todo-show-all")
+                        }
                         Button("Add Todo") { adding = true }.accessibilityIdentifier("todo-empty-add")
-                    }
+                    }.buttonStyle(.borderless)
                 }
-                ForEach(visible) { task in
+                ForEach(results) { task in
                     HStack(alignment: .top, spacing: 10) {
                         Button {
                             change(task)
@@ -113,9 +145,10 @@ struct TodoHubView: View {
                 Button("Undo Completion") { perform { try TodoTaskService(context: context).transition(id: undoID, to: .open); self.undoID = nil } }
                     .accessibilityIdentifier("todo-undo")
             }
+            if previousFilters != nil { taskSummary }
         }
-        .navigationTitle("Todos")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Task title or notes")
+        .navigationTitle(previousFilters != nil ? filters.view.label : String(localized: "Todos"))
+        .searchable(text: $filters.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Task title or notes")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Image(systemName: "plus") }
@@ -127,20 +160,57 @@ struct TodoHubView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in referenceDate = Date() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in referenceDate = Date() }
         .onChange(of: scenePhase) { _, value in if value == .active { referenceDate = Date() } }
-        .onChange(of: filter) { _, value in if value == .all { statusFilter = .open } }
-        .onChange(of: lists.map(\.id)) { _, ids in if let listID, !ids.contains(listID) { self.listID = nil } }
+        .onChange(of: lists.map(\.id)) { _, ids in
+            if let id = filters.list.id, !ids.contains(id) { filters.list = .all }
+            if let id = previousFilters?.list.id, !ids.contains(id) { previousFilters?.list = .all }
+        }
         .alert("Todo Update", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(message ?? "") }
     }
+    private var taskSummary: some View {
+        Section("Task Summary") {
+            let column = GridItem(.flexible(), alignment: .leading)
+            LazyVGrid(columns: typeSize.isAccessibilitySize ? [column] : [column, column], spacing: 4) {
+                statistic(.completedToday, id: "todo-stat-today")
+                statistic(.completedWeek, id: "todo-stat-week")
+                statistic(.open, id: "todo-stat-open")
+                statistic(.overdue, id: "todo-stat-overdue")
+            }
+        }
+    }
+
     private func statistic(_ kind: TodoFilter, id: String) -> some View {
         let count = tasks.filter { TodoQuery.matches($0, filter: kind, now: referenceDate) }.count
-        return NavigationLink {
-            TodoHubView(mediaStore: mediaStore, thumbnailStore: thumbnailStore, initialFilter: kind)
-        } label: { LabeledContent(kind.label, value: String(count)) }
+        return Button { selectView(kind) } label: {
+            HStack {
+                Text(kind.label).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Text(count, format: .number).monospacedDigit()
+            }
+            .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 44)
+            .background(filters.view == kind ? Color.accentColor.opacity(0.13) : Color(uiColor: .tertiarySystemFill),
+                        in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(kind.label)
         .accessibilityIdentifier(id)
         .accessibilityValue(String(count))
+        .accessibilityAddTraits(filters.view == kind ? .isSelected : [])
     }
+
+    private func selectView(_ view: TodoFilter) {
+        switch view {
+        case .completedToday, .completedWeek, .open, .overdue:
+            // Summary counts cover all lists and search terms. Keep the original query for the return trip.
+            if previousFilters == nil { previousFilters = filters }
+            filters = TodoHubFilters(view: view)
+        default:
+            filters.view = view
+            if view == .all { filters.status = .open }
+        }
+    }
+
     private func change(_ task: TodoTask) {
         let wasOpen = task.state == .open
         perform { try TodoTaskService(context: context).transition(id: task.id, to: wasOpen ? .completed : .open)
@@ -186,6 +256,8 @@ struct TodoEditorView: View {
     @Environment(TodoReminderCoordinator.self) private var reminders
     @Query(sort: \TodoList.createdAt) private var lists: [TodoList]
     @State private var draft = TodoDraft()
+    @State private var initialDraft = TodoDraft()
+    @State private var confirmsDiscard = false
     @State private var editingBaseline: TodoTaskTransfer?
     @State private var submissionID = UUID()
     @State private var loaded = false
@@ -196,6 +268,8 @@ struct TodoEditorView: View {
     @State private var referenceDate=Date()
     private enum Field: Hashable { case title, notes }
     @FocusState private var focusedField: Field?
+    private var hasUnsavedChanges: Bool { draft != initialDraft || futureSeries }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -279,7 +353,9 @@ struct TodoEditorView: View {
             .safeAreaInset(edge: .top) { TodoReminderFeedbackView() }
             .navigationTitle(task == nil ? String(localized: "Add Todo") : String(localized: "Edit Todo"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") {
+                    if hasUnsavedChanges { confirmsDiscard = true } else { dismiss() }
+                } }
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("-PGOSUITesting"),ProcessInfo.processInfo.arguments.contains("-PGOSUsageTodoRouteTest") {
                     ToolbarItem(placement:.bottomBar) {
@@ -313,6 +389,7 @@ struct TodoEditorView: View {
                     draft.title = sourceEntry.title ?? sourceEntry.body?.components(separatedBy: .newlines).first ?? ""
                     draft.notes = sourceEntry.body ?? ""
                 }
+                initialDraft = draft
                 focusedField = .title
                 #if DEBUG
                 TodoEditorInteractionProbe.loaded?(draft,{applyFuture in
@@ -325,8 +402,14 @@ struct TodoEditorView: View {
             .sheet(isPresented: $selectingList) { TodoListSelectionView(selection: $draft.listID) }
             .onChange(of: lists.map(\.id)) { _, ids in
                 if let selected = draft.listID, !ids.contains(selected) { draft.listID = nil }
+                if let original = initialDraft.listID, !ids.contains(original) { initialDraft.listID = nil }
             }
             .environment(\.calendar, WeeklyReviewCalendarPolicy.calendar())
+        }
+        .interactiveDismissDisabled(hasUnsavedChanges)
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
     }
     private func dayEnabled(_ path: WritableKeyPath<TodoDraft, String?>) -> Binding<Bool> {
@@ -358,7 +441,13 @@ struct TodoEditorView: View {
             let ask=draft.remindAt != nil
             Task {await reminders.reconcile(context:context,requestPermission:ask && channel == .notification,requestAlarmPermission:ask && channel == .alarm)}
             error = nil
-            if another { let selectedList = draft.listID; draft = TodoDraft(listID: selectedList); submissionID = UUID(); savedNotice = true; focusedField = .title }
+            if another {
+                draft = TodoDraft(listID: draft.listID)
+                initialDraft = draft
+                submissionID = UUID()
+                savedNotice = true
+                focusedField = .title
+            }
             else { focusedField = nil; onSaved(id) }
         } catch { self.error = error.localizedDescription }
     }
@@ -644,38 +733,69 @@ struct TodoReminderFeedbackView: View {
     @Environment(\.modelContext) private var context
     @Query private var tasks: [TodoTask]
     @Environment(\.todoFeedbackMedia) private var media
-    @State private var showingTask = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+    private struct Detail: Identifiable { let id: UUID }
+    @State private var detail: Detail?
+
     var body: some View {
-        if reminders.hasPendingCancellation {
-            VStack(alignment:.leading,spacing:8) {
-                Text("Old reminders may still sound until cancellation is confirmed.").font(.subheadline)
-                Button("Recheck reminder cancellation") {Task {await reminders.reconcile(context:context)}}
-                    .accessibilityIdentifier("todo-global-cancellation-recheck")
-            }.padding().frame(maxWidth:.infinity,alignment:.leading).background(.bar)
-        }
-        if let id = reminders.savedTaskID ?? reminders.savedFactID, let task = tasks.first(where: { $0.id == id }) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Todo saved").font(.headline)
-                TodoReminderControls(taskID:task.id,statusIdentifier:"todo-saved-reminder-status")
-                HStack {
-                    if media != nil {
-                        Button("View Todo") { showingTask = true }.accessibilityIdentifier("todo-feedback-view-task")
-                    }
-                    Spacer()
-                    Button("Got it") { reminders.savedTaskID = nil; reminders.savedFactID = nil }.frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("todo-reminder-feedback-dismiss")
-                }.frame(minHeight: 44)
+        VStack(spacing: 0) {
+            if reminders.hasPendingCancellation {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Old reminders may still sound until cancellation is confirmed.").font(.subheadline)
+                    Button("Recheck reminder cancellation") { Task { await reminders.reconcile(context: context) } }
+                        .accessibilityIdentifier("todo-global-cancellation-recheck")
+                }.padding().frame(maxWidth: .infinity, alignment: .leading).background(.bar)
             }
-            .padding().frame(maxWidth: .infinity, alignment: .leading).background(.bar)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("todo-saved-reminder-feedback")
-            .sheet(isPresented: $showingTask) {
-                if let media {
-                    NavigationStack {
-                        TodoDetailView(taskID: id, mediaStore: media.mediaStore, thumbnailStore: media.thumbnailStore)
-                            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingTask = false } } }
+            if let id = reminders.savedTaskID ?? reminders.savedFactID, let task = tasks.first(where: { $0.id == id }) {
+                let receipt = reminders.transientSaveReceipt
+                let ordinary = receipt != nil && task.remindAt == nil && !reminders.hasPendingCancellation
+                let expires = ordinary && !voiceOver && !switchControl
+                VStack(alignment: .leading, spacing: 6) {
+                    if ordinary {
+                        ViewThatFits(in: .horizontal) {
+                            HStack { Label("Todo saved", systemImage: "checkmark.circle"); Spacer(); actions(id) }
+                            VStack(alignment: .leading) { Label("Todo saved", systemImage: "checkmark.circle"); actions(id) }
+                        }
+                    } else {
+                        Text("Todo saved").font(.headline)
+                        TodoReminderControls(taskID: task.id, statusIdentifier: "todo-saved-reminder-status")
+                        actions(id)
                     }
                 }
+                .padding(.horizontal).padding(.vertical, ordinary ? 2 : 10)
+                .frame(maxWidth: .infinity, alignment: .leading).background(.bar)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("todo-saved-reminder-feedback")
+                .task(id: expires ? receipt : nil) {
+                    guard expires, let receipt else { return }
+                    do { try await Task.sleep(for: .seconds(8)) } catch { return }
+                    reminders.expireSavedFeedback(receipt)
+                }
             }
+        }
+        // The detail presentation outlives a transient save receipt.
+        .sheet(item: $detail) { item in
+            if let media {
+                NavigationStack {
+                    TodoDetailView(taskID: item.id, mediaStore: media.mediaStore, thumbnailStore: media.thumbnailStore)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { detail = nil } } }
+                }
+            }
+        }
+    }
+
+    private func actions(_ id: UUID) -> some View {
+        HStack(spacing: 8) {
+            if media != nil {
+                Button { detail = Detail(id: id) } label: {
+                    Text("View Todo").frame(minHeight: 44).contentShape(.rect)
+                }.accessibilityIdentifier("todo-feedback-view-task")
+            }
+            Button(action: reminders.dismissSavedFeedback) {
+                Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44)
+            }
+            .accessibilityLabel("Got it").accessibilityIdentifier("todo-reminder-feedback-dismiss")
         }
     }
 }

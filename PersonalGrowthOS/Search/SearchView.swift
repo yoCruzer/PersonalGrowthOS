@@ -8,24 +8,40 @@ struct GlobalSearchView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @State private var query = ""
-    @State private var results = LocalSearchResults(entries: [], tags: [])
+    @State private var results = LocalSearchResults()
+    @State private var session = LocalSearchSession()
+    @State private var revision = 0
+    @State private var displayedQuery: String?
+    private struct Request: Equatable {
+        let query: String
+        let revision: Int
+    }
+    private var request: Request { Request(query: query, revision: revision) }
     @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
-            content
+            ZStack { content }
                 .navigationTitle("Search")
-                .searchable(text: $query, prompt: "Entries, todos, weekly reviews, habits, goals and tags")
-                .onChange(of: query) { _, _ in search() }
+                .searchable(text: $query, prompt: "Search by keyword")
+                .onAppear { revision += 1 }
+                .task(id: revision) {
+                    // Warm the index while the user opens the keyboard. A real query retries any failure.
+                    try? await session.prepare(container: modelContext.container, revision: revision)
+                }
+                .task(id: request) { await search(request) }
+                .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { notification in
+                    if (notification.object as? ModelContext)?.container === modelContext.container { revision += 1 }
+                }
                 .onReceive(NotificationCenter.default.publisher(for: .importantDaysChanged)) { notification in
-                    if notification.object as? ModelContainer === modelContext.container { search() }
+                    if notification.object as? ModelContainer === modelContext.container { revision += 1 }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .todoTasksChanged)) { notification in
-                    if notification.object as? ModelContainer === modelContext.container { search() }
+                    if notification.object as? ModelContainer === modelContext.container { revision += 1 }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .externalCaptureCommitted)
                     .receive(on: RunLoop.main)) { notification in
-                    if notification.object as? URL == mediaStore.rootURL { search() }
+                    if notification.object as? URL == mediaStore.rootURL { revision += 1 }
                 }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -46,8 +62,10 @@ struct GlobalSearchView: View {
             ContentUnavailableView(
                 "Search Your Library",
                 systemImage: "magnifyingglass",
-                description: Text("Search Entries, Todos, Reviews, Tags, Habits, Goals and Flags on this device.")
+                description: Text("Find entries, follow-ups, reviews, todos, tags, habits, goals, flags and important days on this device.")
             )
+        } else if displayedQuery != query {
+            ProgressView().accessibilityLabel("Search")
         } else if results.entries.isEmpty && results.tags.isEmpty
             && results.habits.isEmpty && results.goals.isEmpty
             && results.weeklyReviews.isEmpty && results.todos.isEmpty && results.importantDays.isEmpty {
@@ -58,16 +76,30 @@ struct GlobalSearchView: View {
                 mediaStore: mediaStore,
                 thumbnailStore: thumbnailStore
             )
-            .onAppear(perform: search)
         }
     }
 
-    private func search() {
-        do {
-            results = try LocalSearchService(context: modelContext).search(query)
+    @MainActor private func search(_ input: Request) async {
+        guard !TextSearchNormalizer.normalize(input.query).isEmpty else {
+            results = LocalSearchResults()
+            displayedQuery = nil
             errorMessage = nil
+            return
+        }
+        do {
+            try await Task.sleep(for: .milliseconds(80))
+            let hits = try await session.search(input.query, container: modelContext.container, revision: input.revision)
+            try Task.checkCancellation()
+            guard input == request else { return }
+            results = try hits.resolve(in: modelContext)
+            displayedQuery = input.query
+            errorMessage = nil
+        } catch is CancellationError {
+            return
         } catch {
-            results = LocalSearchResults(entries: [], tags: [])
+            guard !Task.isCancelled, input == request else { return }
+            results = LocalSearchResults()
+            displayedQuery = input.query
             errorMessage = String(localized: "Your local data could not be searched.")
         }
     }

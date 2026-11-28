@@ -161,6 +161,36 @@ final class TodoReminderTests: XCTestCase {
 
 @MainActor
 extension TodoReminderTests {
+    func testOnlyLatestOrdinarySaveCanExpireAndCancellationRemainsActionable() async throws {
+        let container = try PersistenceContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let service = TodoTaskService(context: context)
+        let notifications = TodoNotificationStub()
+        let coordinator = TodoReminderCoordinator(client: notifications, sleepPreferences: { .init() })
+        let plain = try service.create(.init(title: "Plain"))
+        coordinator.reportSavedTask(plain)
+        let first = try XCTUnwrap(coordinator.transientSaveReceipt)
+        coordinator.reportSavedTask(plain)
+        let second = try XCTUnwrap(coordinator.transientSaveReceipt)
+        coordinator.expireSavedFeedback(first)
+        XCTAssertEqual(coordinator.savedFactID, plain.id)
+        coordinator.expireSavedFeedback(second)
+        XCTAssertNil(coordinator.savedFactID)
+
+        let task = try service.create(.init(title: "Has reminder", remindAt: Date().addingTimeInterval(3600)))
+        await coordinator.reconcile(context: context)
+        XCTAssertEqual(coordinator.status(for: task), .scheduled)
+        coordinator.reportSavedTask(task)
+        XCTAssertNil(coordinator.transientSaveReceipt)
+        try service.edit(id: task.id, draft: .init(title: task.title), futureSeries: false)
+        coordinator.reportSavedTask(task)
+        XCTAssertNil(task.remindAt)
+        XCTAssertEqual(coordinator.status(for: task), .cancellationPending)
+        XCTAssertNil(coordinator.transientSaveReceipt)
+        coordinator.expireSavedFeedback(second)
+        XCTAssertEqual(coordinator.savedFactID, task.id)
+    }
+
     func testSaveFeedbackRemainsCheckingWhileDelayedAndDistinguishesPermissionQueueAndFailure() async throws {
         let container = try PersistenceContainerFactory.makeInMemory(), context = container.mainContext
         let client = TodoNotificationStub(), coordinator = TodoReminderCoordinator(client: client, sleepPreferences:{.init()})

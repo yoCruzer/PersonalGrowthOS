@@ -73,7 +73,7 @@ struct NetWorthHubView: View {
                     Picker("Trend", selection: $debtTrend) { Text("Net worth").tag(false); Text("Liabilities").tag(true) }.pickerStyle(.segmented)
                     if hidden { Text("Amounts hidden").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 100) }
                     else { trend }
-                    NavigationLink("All snapshots and values") { history }
+                    NavigationLink("All snapshots and values") { NetWorthHistoryView() }
                 } header: { Text("Over time") } footer: { Text("Only recorded dates are shown. Missing values and changes in scope break the line.") }
                 if let latest = ledger.latest {
                     Section {
@@ -84,11 +84,13 @@ struct NetWorthHubView: View {
             }
             Section {
                 NavigationLink { NetWorthItemsView() } label: { Label("Balance items", systemImage: "list.bullet") }
-                NavigationLink { history } label: { Label("Snapshot history", systemImage: "clock") }
+                NavigationLink { NetWorthHistoryView() } label: { Label("Snapshot history", systemImage: "clock") }
                 Button("Record a past date") { backdate = true }
                 Button("Export snapshots as CSV") { exportWarning = true }.disabled(ledger.history.isEmpty)
             } footer: { Text("Hidden amounts are a screen privacy feature. CSV and full backups are not encrypted.") }
         }
+        // Rebuild native list cells when masking changes, including offscreen accessibility elements.
+        .id(hidden)
         .navigationTitle("Household net worth").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { hidden.toggle() } label: { Image(systemName: hidden ? "eye.slash" : "eye") }.accessibilityLabel(hidden ? "Show amounts" : "Hide amounts").accessibilityIdentifier("net-worth-privacy") } }
         .onAppear {
@@ -98,6 +100,12 @@ struct NetWorthHubView: View {
             }
 #endif
             refresh()
+        }
+        .sheet(item: $selectedSnapshot, onDismiss: refresh) { snapshot in
+            NavigationStack {
+                NetWorthDetailView(snapshot: snapshot)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { selectedSnapshot = nil } } }
+            }
         }
         .sheet(item: $editing, onDismiss: refresh) { value in NavigationStack { NetWorthEditorView(initial: value) } }
         .sheet(isPresented: $backdate) {
@@ -160,8 +168,6 @@ struct NetWorthHubView: View {
                           let snapshot = ledger.history.first(where: { $0.id == nearest.id }) else { return }
                     selectedSnapshot = snapshot
                 }
-            } }.sheet(item: $selectedSnapshot, onDismiss: refresh) { snapshot in NavigationStack {
-                NetWorthDetailView(snapshot: snapshot).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { selectedSnapshot = nil } } }
             } }
     }
     @State private var selectedSnapshot: NetWorthSnapshotValue?
@@ -184,20 +190,6 @@ struct NetWorthHubView: View {
             }
         }
     }
-    private var history: some View {
-        List {
-            if ledger.history.isEmpty { Text("No confirmed snapshots yet").foregroundStyle(.secondary) }
-            ForEach(ledger.history.reversed()) { snapshot in
-                NavigationLink { NetWorthDetailView(snapshot: snapshot) } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(snapshot.day).font(.headline)
-                        Text(amount((try? snapshot.totals())?.net)).monospacedDigit()
-                        if snapshot.scopeAdjusted { Text("Statistical scope adjusted").font(.caption).foregroundStyle(.secondary) }
-                    }.padding(.vertical, 3)
-                }
-            }
-        }.navigationTitle("Snapshot history").onAppear(perform: refresh).netWorthPrivacy()
-    }
     private func refresh() { do { ledger = try NetWorthService(context: context).read(); error = nil } catch { self.error = error.localizedDescription } }
     private func start(day: String, resumeExistingDraft: Bool = true) {
         do { editing = try NetWorthService(context: context).begin(day: day, resumeExistingDraft: resumeExistingDraft); error = nil }
@@ -219,6 +211,36 @@ struct NetWorthTrend {
             if value == nil { segment += 1 }
             return point
         }
+    }
+}
+
+private struct NetWorthHistoryView: View {
+    @Environment(\.modelContext) private var context
+    @AppStorage("netWorthAmountsHidden") private var hidden = false
+    @State private var snapshots: [NetWorthSnapshotValue] = []
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if let error { Text(error).foregroundStyle(.secondary) }
+            else if snapshots.isEmpty { Text("No confirmed snapshots yet").foregroundStyle(.secondary) }
+            ForEach(snapshots.reversed()) { snapshot in
+                NavigationLink { NetWorthDetailView(snapshot: snapshot) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(snapshot.day).font(.headline)
+                        Text(hidden ? "••••" : ((try? snapshot.totals())?.net.map(NetWorthMoney.display) ?? String(localized: "Net worth incomplete"))).monospacedDigit()
+                        if snapshot.scopeAdjusted { Text("Statistical scope adjusted").font(.caption).foregroundStyle(.secondary) }
+                    }.padding(.vertical, 3)
+                }
+            }
+        }
+        .id(hidden)
+        .navigationTitle("Snapshot history")
+        .onAppear {
+            do { snapshots = try NetWorthService(context: context).read().history; error = nil }
+            catch { self.error = error.localizedDescription }
+        }
+        .netWorthPrivacy()
     }
 }
 

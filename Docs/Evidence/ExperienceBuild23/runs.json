@@ -1,0 +1,593 @@
+{
+  "release_source": "3be82232c105b8558c673f38438a369485b98458",
+  "final_product_source": "04ce3eae564c7e75b43c56b94867103a7abb1dfb",
+  "xcode": "27.2 (27B52)",
+  "runtime": "iOS 27.0 (24A434)",
+  "search_10000_fixture_observations": [
+    {
+      "input": "摄",
+      "hits": 100,
+      "elapsed_ms": 179
+    },
+    {
+      "input": "摄影",
+      "hits": 100,
+      "elapsed_ms": 212
+    },
+    {
+      "input": "不存在的词",
+      "hits": 0,
+      "elapsed_ms": 211
+    },
+    {
+      "input": "摄影",
+      "hits": 100,
+      "elapsed_ms": 198
+    }
+  ],
+  "runs": [
+    {
+      "run": "baseline",
+      "source": "3be82232c105b8558c673f38438a369485b98458",
+      "log": "/private/tmp/suixin-23-baseline.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project PersonalGrowthOS.xcodeproj -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=502D3BAF-454D-430F-85FE-A3D0FCFBFE38\" -derivedDataPath /private/tmp/suixin-ux-dd -resultBundlePath /private/tmp/suixin-23-baseline.xcresult -collect-test-diagnostics never -parallel-testing-enabled NO \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testAppStoreScreenshotsAndOfflinePolicies\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTextCaptureAppearsInTimelineAndSurvivesRelaunch\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testBuild9DirectWeightFocusAndContinuationSearchRelaunch\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTagLinkAndGlobalSearchFindEntry\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testLibraryHistoryAndSearchReopenTheSavedWeeklyReview\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testGoalAndFlagOpenEditAndPersistAcrossRelaunch\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodayHabitCheckInAppearsInHistory\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testManualReviewCanRelateHabitAndGoal\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testQuietWinsFiveSourcesRangeAndTodoUndoRefresh\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPR6FilesPreviewCancelAndRestore\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPublicMixedProviderHostShowsExtensionAndImports\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testICloudSettingsStartOffAndRequireExplicitConsent\" \"-only-testing:PersonalGrowthOSUITests/ImportantDayUITests/testMinimalCreateWriteRelatedEntryAndRelaunch\" \"-only-testing:PersonalGrowthOSUITests/ImportantDayUITests/testWidgetRoutePreservesRecordDraftAndQueuesBehindAnExistingEditor\" \"-only-testing:PersonalGrowthOSUITests/SleepUITests/testMorningThreeChoicesSaveRestartReviewEditDeleteAndWeightFocus\" \"-only-testing:PersonalGrowthOSUITests/InvestmentUITests/testTimerForegroundBackgroundFrozenConfirmationAndColdRelaunch\" \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests/testChineseOverviewHistoryPrivacyAndKeyboard\" test CODE_SIGNING_ALLOWED=NO",
+      "result": "FAILED",
+      "counts": {
+        "passed": 16,
+        "failed": 2,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testAppStoreScreenshotsAndOfflinePolicies": "passed",
+        "testBuild9DirectWeightFocusAndContinuationSearchRelaunch": "passed",
+        "testGoalAndFlagOpenEditAndPersistAcrossRelaunch": "passed",
+        "testICloudSettingsStartOffAndRequireExplicitConsent": "passed",
+        "testLibraryHistoryAndSearchReopenTheSavedWeeklyReview": "passed",
+        "testManualReviewCanRelateHabitAndGoal": "passed",
+        "testPR6FilesPreviewCancelAndRestore": "passed",
+        "testPublicMixedProviderHostShowsExtensionAndImports": "failed",
+        "testQuietWinsFiveSourcesRangeAndTodoUndoRefresh": "passed",
+        "testTagLinkAndGlobalSearchFindEntry": "passed",
+        "testTextCaptureAppearsInTimelineAndSurvivesRelaunch": "passed",
+        "testTodayHabitCheckInAppearsInHistory": "passed",
+        "testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart": "failed",
+        "testMinimalCreateWriteRelatedEntryAndRelaunch": "passed",
+        "testWidgetRoutePreservesRecordDraftAndQueuesBehindAnExistingEditor": "passed",
+        "testTimerForegroundBackgroundFrozenConfirmationAndColdRelaunch": "passed",
+        "testChineseOverviewHistoryPrivacyAndKeyboard": "passed",
+        "testMorningThreeChoicesSaveRestartReviewEditDeleteAndWeightFocus": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [
+        "PersonalGrowthOSUITests.AppLaunchSmokeTests testPublicMixedProviderHostShowsExtensionAndImports",
+        "PersonalGrowthOSUITests.AppLaunchSmokeTests testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart"
+      ],
+      "result_bundle": "/private/tmp/suixin-23-baseline.xcresult"
+    },
+    {
+      "run": "secondary",
+      "source": "3be82232c105b8558c673f38438a369485b98458 + test probes only",
+      "log": "/private/tmp/suixin-23-secondary.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=E1E2C997-C665-4CCE-968B-B90B9FC61A3E\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-23-repro-dd \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPendingInboxDefersAndConfirmsOnlySelectedDiscard\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testKilledImportBeforeSaveReclaimsOwnedCopyAndRetriesPending\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPausedSyncKeepsEveryTabAndSettingsOperable\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPausedAndCompletedHabitsStayOutOfActiveScheduleSections\" \"-only-testing:PersonalGrowthOSUITests/ImportantDayReviewFixUITests/testSearchSubsetExplainsDisabledReorderAndClearsWithoutChangingFavorites\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testQuietWinsHabitRankingKeepsSurvivingEvidenceAndDeletionInvalidatesIt\" -resultBundlePath /private/tmp/suixin-23-secondary.xcresult",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testKilledImportBeforeSaveReclaimsOwnedCopyAndRetriesPending": "passed",
+        "testPausedAndCompletedHabitsStayOutOfActiveScheduleSections": "passed",
+        "testPausedSyncKeepsEveryTabAndSettingsOperable": "passed",
+        "testPendingInboxDefersAndConfirmsOnlySelectedDiscard": "passed",
+        "testQuietWinsHabitRankingKeepsSurvivingEvidenceAndDeletionInvalidatesIt": "passed",
+        "testSearchSubsetExplainsDisabledReorderAndClearsWithoutChangingFavorites": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-secondary.xcresult"
+    },
+    {
+      "run": "repro",
+      "source": "3be82232c105b8558c673f38438a369485b98458 + test probes only",
+      "log": "/private/tmp/suixin-23-repro.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=E1E2C997-C665-4CCE-968B-B90B9FC61A3E\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-23-repro-dd -resultBundlePath /private/tmp/suixin-23-repro.xcresult \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testBuild23UnmodifiedDiscardAndTagDetour\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testChinesePhotoPositionAndFullscreenReturn\"",
+      "result": "FAILED",
+      "counts": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testBuild23UnmodifiedDiscardAndTagDetour": "failed",
+        "testChinesePhotoPositionAndFullscreenReturn": "failed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [
+        "PersonalGrowthOSUITests.AppLaunchSmokeTests testBuild23UnmodifiedDiscardAndTagDetour",
+        "PersonalGrowthOSUITests.AppLaunchSmokeTests testChinesePhotoPositionAndFullscreenReturn"
+      ],
+      "result_bundle": "/private/tmp/suixin-23-repro.xcresult"
+    },
+    {
+      "run": "repro2",
+      "source": "3be82232c105b8558c673f38438a369485b98458 + test probes only",
+      "log": "/private/tmp/suixin-23-repro2.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=E1E2C997-C665-4CCE-968B-B90B9FC61A3E\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-23-repro-dd -resultBundlePath /private/tmp/suixin-23-repro2.xcresult \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testBuild23UnmodifiedDiscardAndTagDetour\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testChinesePhotoPositionAndFullscreenReturn\"",
+      "result": "FAILED",
+      "counts": {
+        "passed": 1,
+        "failed": 1,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testBuild23UnmodifiedDiscardAndTagDetour": "passed",
+        "testChinesePhotoPositionAndFullscreenReturn": "failed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [
+        "PersonalGrowthOSUITests.AppLaunchSmokeTests testChinesePhotoPositionAndFullscreenReturn"
+      ],
+      "result_bundle": "/private/tmp/suixin-23-repro2.xcresult"
+    },
+    {
+      "run": "repro3",
+      "source": "3be82232c105b8558c673f38438a369485b98458 + test probes only",
+      "log": "/private/tmp/suixin-23-repro3.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=E1E2C997-C665-4CCE-968B-B90B9FC61A3E\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-23-repro-dd -resultBundlePath /private/tmp/suixin-23-repro3.xcresult \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testChinesePhotoPositionAndFullscreenReturn\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPublicMixedProviderHostShowsExtensionAndImports\"",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testChinesePhotoPositionAndFullscreenReturn": "passed",
+        "testPublicMixedProviderHostShowsExtensionAndImports": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-repro3.xcresult"
+    },
+    {
+      "run": "extended",
+      "source": "3be82232c105b8558c673f38438a369485b98458 + test probes only",
+      "log": "/private/tmp/suixin-23-extended.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=502D3BAF-454D-430F-85FE-A3D0FCFBFE38\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-dd -resultBundlePath /private/tmp/suixin-23-extended.xcresult \"-only-testing:PersonalGrowthOSTests/OrganizationSearchTests/testBuild23BoundedSearchExperience\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoListCreateRenameFilterAndConfirmedDeleteKeepsTask\" \"-only-testing:PersonalGrowthOSUITests/ImportantDayReviewFixUITests/testLunarLeapCalendarConfirmationCancelThenSaveAndReopen\" \"-only-testing:PersonalGrowthOSUITests/InvestmentUITests/testManualSaveHistoryNilFeelingEditAndDeleteRefreshSameReview\" \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests/testConfirmationFailurePreservesInputAndRetry\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testSystemDailyWeeklySettingsKeepExplicitOffAcrossRelaunch\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testUsageNativeAlarmAuthorizationScheduleColdLaunchAndConfirmedCancellation\"",
+      "result": "FAILED",
+      "counts": {
+        "passed": 5,
+        "failed": 1,
+        "skipped": 1
+      },
+      "ui_cases": {
+        "testSystemDailyWeeklySettingsKeepExplicitOffAcrossRelaunch": "passed",
+        "testTodoListCreateRenameFilterAndConfirmedDeleteKeepsTask": "passed",
+        "testUsageNativeAlarmAuthorizationScheduleColdLaunchAndConfirmedCancellation": "skipped",
+        "testLunarLeapCalendarConfirmationCancelThenSaveAndReopen": "passed",
+        "testManualSaveHistoryNilFeelingEditAndDeleteRefreshSameReview": "passed",
+        "testConfirmationFailurePreservesInputAndRetry": "failed"
+      },
+      "unit_cases_by_suite": {
+        "PersonalGrowthOSTests.OrganizationSearchTests": 1
+      },
+      "issues": [
+        "PersonalGrowthOSUITests.AppLaunchSmokeTests testUsageNativeAlarmAuthorizationScheduleColdLaunchAndConfirmedCancellation",
+        "PersonalGrowthOSUITests.NetWorthUITests testConfirmationFailurePreservesInputAndRetry"
+      ],
+      "result_bundle": "/private/tmp/suixin-23-extended.xcresult"
+    },
+    {
+      "run": "privacy-repro",
+      "source": "3be82232c105b8558c673f38438a369485b98458 + diagnostic test only",
+      "log": "/private/tmp/suixin-23-privacy-repro.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=502D3BAF-454D-430F-85FE-A3D0FCFBFE38\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-dd -resultBundlePath /private/tmp/suixin-23-privacy-repro.xcresult \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests/testConfirmationFailurePreservesInputAndRetry\"",
+      "result": "FAILED",
+      "counts": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testConfirmationFailurePreservesInputAndRetry": "failed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [
+        "PersonalGrowthOSUITests.NetWorthUITests testConfirmationFailurePreservesInputAndRetry"
+      ],
+      "result_bundle": "/private/tmp/suixin-23-privacy-repro.xcresult"
+    },
+    {
+      "run": "candidate",
+      "source": "before b7f67de; first product candidate",
+      "log": "/private/tmp/suixin-23-candidate.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=834F841F-D0EA-4240-8EF1-3008ADEEEC2A\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-focus-dd -resultBundlePath /private/tmp/suixin-23-candidate.xcresult \"-only-testing:PersonalGrowthOSTests/OrganizationSearchTests\" \"-only-testing:PersonalGrowthOSTests/PersistenceMediaFoundationTests\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testReviewAndEntryEditorProtectUnsavedWriting\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testInlineTagAndTimelineSearchThenConfirmTagDeletion\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testRecordTabIsTheNativeCaptureDestination\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testManualReviewWithPeriodAppearsInTimelineLibraryAndSearch\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testHabitInsightCreatesLinkedEntryAndHabitIsSearchable\" \"-only-testing:PersonalGrowthOSUITests/ImportantDayReviewFixUITests/testDateChangeRequiresConfirmationAndPreservesCaptureDraft\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testManualReviewCanRelateHabitAndGoal\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoDailyRepeatCompletionSkipStopAndRestartKeepsOneOpenOccurrence\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoDeniedReminderFeedbackSurvivesEditorDismissalAndOffersSettings\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testBuild9PinnedPreviewAndAllPinnedList\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testArchivedEntryCanBeRestored\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testUsageMixedTodayAndGrowthDefaultAndChineseMaximumText\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testUsageOptionalBMIHeightValidationReferenceColdLaunchAndClear\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testStartupDiagnosticCopiesAndSafeRetryPreservesExistingEntry\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testICloudSyncChineseConsentCompletionAndProgressAreLocalized\"",
+      "result": "FAILED",
+      "counts": {
+        "passed": 69,
+        "failed": 2,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testArchivedEntryCanBeRestored": "passed",
+        "testBuild9PinnedPreviewAndAllPinnedList": "passed",
+        "testHabitInsightCreatesLinkedEntryAndHabitIsSearchable": "passed",
+        "testICloudSyncChineseConsentCompletionAndProgressAreLocalized": "passed",
+        "testInlineTagAndTimelineSearchThenConfirmTagDeletion": "failed",
+        "testManualReviewCanRelateHabitAndGoal": "passed",
+        "testManualReviewWithPeriodAppearsInTimelineLibraryAndSearch": "passed",
+        "testRecordTabIsTheNativeCaptureDestination": "passed",
+        "testReviewAndEntryEditorProtectUnsavedWriting": "passed",
+        "testStartupDiagnosticCopiesAndSafeRetryPreservesExistingEntry": "passed",
+        "testTodoDailyRepeatCompletionSkipStopAndRestartKeepsOneOpenOccurrence": "passed",
+        "testTodoDeniedReminderFeedbackSurvivesEditorDismissalAndOffersSettings": "passed",
+        "testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart": "failed",
+        "testUsageMixedTodayAndGrowthDefaultAndChineseMaximumText": "passed",
+        "testUsageOptionalBMIHeightValidationReferenceColdLaunchAndClear": "passed",
+        "testDateChangeRequiresConfirmationAndPreservesCaptureDraft": "passed"
+      },
+      "unit_cases_by_suite": {
+        "PersonalGrowthOSTests.OrganizationSearchTests": 20,
+        "PersonalGrowthOSTests.PersistenceMediaFoundationTests": 35
+      },
+      "issues": [
+        "PersonalGrowthOSUITests.AppLaunchSmokeTests testInlineTagAndTimelineSearchThenConfirmTagDeletion",
+        "PersonalGrowthOSUITests.AppLaunchSmokeTests testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart"
+      ],
+      "result_bundle": "/private/tmp/suixin-23-candidate.xcresult"
+    },
+    {
+      "run": "final-paths",
+      "source": "writing and organization candidate",
+      "log": "/private/tmp/suixin-23-final-paths.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=E1E2C997-C665-4CCE-968B-B90B9FC61A3E\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-23-repro-dd -resultBundlePath /private/tmp/suixin-23-final-paths.xcresult \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testChinesePhotoPositionAndFullscreenReturn\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testInlineTagAndTimelineSearchThenConfirmTagDeletion\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testReviewAndEntryEditorProtectUnsavedWriting\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testWeeklyReviewBackKeepsOrDiscardsOnlyUnsavedChanges\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testWeeklyReviewSavesMultipleFieldsAfterKeyboardDismissalAndPersistsAcrossRelaunch\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPR6SearchRefreshesAfterDeletingMatchedFollowUps\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPublicMixedProviderHostShowsExtensionAndImports\"",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testChinesePhotoPositionAndFullscreenReturn": "passed",
+        "testInlineTagAndTimelineSearchThenConfirmTagDeletion": "passed",
+        "testPR6SearchRefreshesAfterDeletingMatchedFollowUps": "passed",
+        "testPublicMixedProviderHostShowsExtensionAndImports": "passed",
+        "testReviewAndEntryEditorProtectUnsavedWriting": "passed",
+        "testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart": "passed",
+        "testWeeklyReviewBackKeepsOrDiscardsOnlyUnsavedChanges": "passed",
+        "testWeeklyReviewSavesMultipleFieldsAfterKeyboardDismissalAndPersistsAcrossRelaunch": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-final-paths.xcresult"
+    },
+    {
+      "run": "final-gate",
+      "source": "b7f67dedf136862ce46c700da66f28e512c7d417",
+      "log": "/private/tmp/suixin-23-final-gate.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=834F841F-D0EA-4240-8EF1-3008ADEEEC2A\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-focus-dd -resultBundlePath /private/tmp/suixin-23-final-gate.xcresult \"-only-testing:PersonalGrowthOSTests\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testChineseTodayAndInlineOrganizationActions\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testInlineTagAndTimelineSearchThenConfirmTagDeletion\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testWeeklyReviewBackKeepsOrDiscardsOnlyUnsavedChanges\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testChinesePhotoPositionAndFullscreenReturn\"",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 743,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testChinesePhotoPositionAndFullscreenReturn": "passed",
+        "testChineseTodayAndInlineOrganizationActions": "passed",
+        "testInlineTagAndTimelineSearchThenConfirmTagDeletion": "passed",
+        "testWeeklyReviewBackKeepsOrDiscardsOnlyUnsavedChanges": "passed"
+      },
+      "unit_cases_by_suite": {
+        "PersonalGrowthOSTests.AppCompositionTests": 26,
+        "PersonalGrowthOSTests.EntryDomainTests": 10,
+        "PersonalGrowthOSTests.ExternalCaptureTests": 27,
+        "PersonalGrowthOSTests.GoalFoundationTests": 13,
+        "PersonalGrowthOSTests.HabitFoundationTests": 73,
+        "PersonalGrowthOSTests.ImportExportRecoveryTests": 77,
+        "PersonalGrowthOSTests.ImportantDayDateTests": 11,
+        "PersonalGrowthOSTests.ImportantDayPersistenceTests": 8,
+        "PersonalGrowthOSTests.ImportantDayReminderTests": 14,
+        "PersonalGrowthOSTests.ImportantDayReviewFixTests": 17,
+        "PersonalGrowthOSTests.ImportantDayWidgetTests": 9,
+        "PersonalGrowthOSTests.InvestmentFoundationTests": 32,
+        "PersonalGrowthOSTests.InvestmentPersistenceTests": 36,
+        "PersonalGrowthOSTests.NetWorthTests": 16,
+        "PersonalGrowthOSTests.OrganizationSearchTests": 21,
+        "PersonalGrowthOSTests.PersistenceMediaFoundationTests": 35,
+        "PersonalGrowthOSTests.QuietWinsReaderTests": 5,
+        "PersonalGrowthOSTests.QuietWinsTests": 12,
+        "PersonalGrowthOSTests.SleepFoundationTests": 11,
+        "PersonalGrowthOSTests.SleepPersistenceTests": 4,
+        "PersonalGrowthOSTests.SleepReminderTests": 4,
+        "PersonalGrowthOSTests.SleepReviewRegressionTests": 23,
+        "PersonalGrowthOSTests.SyncAssetStoreTests": 6,
+        "PersonalGrowthOSTests.SyncBuildConfigurationTests": 10,
+        "PersonalGrowthOSTests.SyncCloudTransportTests": 28,
+        "PersonalGrowthOSTests.SyncCommitBoundaryTests": 2,
+        "PersonalGrowthOSTests.SyncCoordinatorTests": 31,
+        "PersonalGrowthOSTests.SyncDomainCodecTests": 11,
+        "PersonalGrowthOSTests.SyncDomainInstallerTests": 8,
+        "PersonalGrowthOSTests.SyncPersistenceTests": 18,
+        "PersonalGrowthOSTests.SyncProductIntegrationTests": 22,
+        "PersonalGrowthOSTests.TodoFoundationTests": 51,
+        "PersonalGrowthOSTests.TodoReminderTests": 31,
+        "PersonalGrowthOSTests.WeeklyReviewFoundationTests": 15,
+        "PersonalGrowthOSTests.WeightFoundationTests": 22
+      },
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-final-gate.xcresult"
+    },
+    {
+      "run": "mini-todo",
+      "source": "b7f67de + task layout",
+      "log": "/private/tmp/suixin-23-mini-todo.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=834F841F-D0EA-4240-8EF1-3008ADEEEC2A\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-focus-dd -resultBundlePath /private/tmp/suixin-23-mini-todo.xcresult \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart\"",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-mini-todo.xcresult"
+    },
+    {
+      "run": "todo-layout",
+      "source": "b7f67de + task layout",
+      "log": "/private/tmp/suixin-23-todo-layout.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=E1E2C997-C665-4CCE-968B-B90B9FC61A3E\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-23-repro-dd -resultBundlePath /private/tmp/suixin-23-todo-layout.xcresult \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testAllTodoStatusFiltersCombineListSearchAndFourStatistics\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testAllTodoStatusMenuChineseDarkLargestTextIsAccessible\"",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testAllTodoStatusFiltersCombineListSearchAndFourStatistics": "passed",
+        "testAllTodoStatusMenuChineseDarkLargestTextIsAccessible": "passed",
+        "testTodoQuickContinuousInputCompletionStatisticsSearchAndRestart": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-todo-layout.xcresult"
+    },
+    {
+      "run": "toolbar",
+      "source": "b7f67de + task layout and toolbar",
+      "log": "/private/tmp/suixin-23-toolbar.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=834F841F-D0EA-4240-8EF1-3008ADEEEC2A\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-focus-dd -resultBundlePath /private/tmp/suixin-23-toolbar.xcresult \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testChineseTodayAndInlineOrganizationActions\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testCoreShellRemainsOperableAtLargestAccessibilityTextSize\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testGlobalCaptureIsAvailableFromSettings\"",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testChineseTodayAndInlineOrganizationActions": "passed",
+        "testCoreShellRemainsOperableAtLargestAccessibilityTextSize": "passed",
+        "testGlobalCaptureIsAvailableFromSettings": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-toolbar.xcresult"
+    },
+    {
+      "run": "privacy-fix",
+      "source": "b7f67de + overview privacy and task layout",
+      "log": "/private/tmp/suixin-23-privacy-fix.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=502D3BAF-454D-430F-85FE-A3D0FCFBFE38\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-dd \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests/testConfirmationFailurePreservesInputAndRetry\" -resultBundlePath /private/tmp/suixin-23-privacy-fix.xcresult",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testConfirmationFailurePreservesInputAndRetry": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-privacy-fix.xcresult"
+    },
+    {
+      "run": "privacy-history",
+      "source": "first privacy fix, before independent history view",
+      "log": "/private/tmp/suixin-23-privacy-history.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=834F841F-D0EA-4240-8EF1-3008ADEEEC2A\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-focus-dd \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests/testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest\" \"-only-testing:PersonalGrowthOSTests/NetWorthTests\" -resultBundlePath /private/tmp/suixin-23-privacy-history.xcresult",
+      "result": "FAILED",
+      "counts": {
+        "passed": 16,
+        "failed": 1,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest": "failed"
+      },
+      "unit_cases_by_suite": {
+        "PersonalGrowthOSTests.NetWorthTests": 16
+      },
+      "issues": [
+        "PersonalGrowthOSUITests.NetWorthUITests testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest"
+      ],
+      "result_bundle": "/private/tmp/suixin-23-privacy-history.xcresult"
+    },
+    {
+      "run": "privacy-suite",
+      "source": "first privacy fix, before independent history view",
+      "log": "/private/tmp/suixin-23-privacy-suite.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=502D3BAF-454D-430F-85FE-A3D0FCFBFE38\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-dd \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests\" -resultBundlePath /private/tmp/suixin-23-privacy-suite.xcresult",
+      "result": "FAILED",
+      "counts": {
+        "passed": 8,
+        "failed": 1,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testChartCorrectionAndDeletionRefreshOverview": "passed",
+        "testChineseDarkOverview": "passed",
+        "testChineseLargePartialAndSingleScreens": "passed",
+        "testChineseOverviewHistoryPrivacyAndKeyboard": "passed",
+        "testConfirmationFailurePreservesInputAndRetry": "passed",
+        "testFirstInventoryAndRepeatedDraftColdLaunch": "passed",
+        "testLargeCompleteAmountAndNegativeLongName": "passed",
+        "testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest": "failed",
+        "testTrendAndCategoryDrillDownKeepLatestCompositionAndAdjacentModules": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [
+        "PersonalGrowthOSUITests.NetWorthUITests testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest"
+      ],
+      "result_bundle": "/private/tmp/suixin-23-privacy-suite.xcresult"
+    },
+    {
+      "run": "history-v2",
+      "source": "04ce3eae564c7e75b43c56b94867103a7abb1dfb (product content)",
+      "log": "/private/tmp/suixin-23-history-v2.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=834F841F-D0EA-4240-8EF1-3008ADEEEC2A\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-focus-dd \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests/testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest\" \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests/testChineseOverviewHistoryPrivacyAndKeyboard\" -resultBundlePath /private/tmp/suixin-23-history-v2.xcresult",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testChineseOverviewHistoryPrivacyAndKeyboard": "passed",
+        "testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-history-v2.xcresult"
+    },
+    {
+      "run": "adjacent",
+      "source": "04ce3eae564c7e75b43c56b94867103a7abb1dfb (product content)",
+      "log": "/private/tmp/suixin-23-adjacent.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=E1E2C997-C665-4CCE-968B-B90B9FC61A3E\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-23-repro-dd \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testCoreShellPassesAccessibilityAudit\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testUsageOpenTodoIntentPreservesRecordDraft\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testBackupDisclosesPendingExclusionAndCancelKeepsShares\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testTodoEntrySourceKeepsOriginalRecord\" \"-only-testing:PersonalGrowthOSUITests/AppLaunchSmokeTests/testPermanentDeleteRemovesEntryFromTimeline\" -resultBundlePath /private/tmp/suixin-23-adjacent.xcresult",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testBackupDisclosesPendingExclusionAndCancelKeepsShares": "passed",
+        "testCoreShellPassesAccessibilityAudit": "passed",
+        "testPermanentDeleteRemovesEntryFromTimeline": "passed",
+        "testTodoEntrySourceKeepsOriginalRecord": "passed",
+        "testUsageOpenTodoIntentPreservesRecordDraft": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-adjacent.xcresult"
+    },
+    {
+      "run": "category",
+      "source": "04ce3eae564c7e75b43c56b94867103a7abb1dfb + additional UI assertions",
+      "log": "/private/tmp/suixin-23-category.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=502D3BAF-454D-430F-85FE-A3D0FCFBFE38\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-dd \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests/testTrendAndCategoryDrillDownKeepLatestCompositionAndAdjacentModules\" -resultBundlePath /private/tmp/suixin-23-category.xcresult",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testTrendAndCategoryDrillDownKeepLatestCompositionAndAdjacentModules": "passed"
+      },
+      "unit_cases_by_suite": {},
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-category.xcresult"
+    },
+    {
+      "run": "full-final",
+      "source": "04ce3eae564c7e75b43c56b94867103a7abb1dfb",
+      "log": "/private/tmp/suixin-23-full-final.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test -scheme PersonalGrowthOS -destination \"platform=iOS Simulator,id=834F841F-D0EA-4240-8EF1-3008ADEEEC2A\" -parallel-testing-enabled NO -collect-test-diagnostics never -derivedDataPath /private/tmp/suixin-ux-focus-dd \"-only-testing:PersonalGrowthOSTests\" \"-only-testing:PersonalGrowthOSUITests/NetWorthUITests\" -resultBundlePath /private/tmp/suixin-23-full-final.xcresult",
+      "result": "SUCCEEDED",
+      "counts": {
+        "passed": 748,
+        "failed": 0,
+        "skipped": 0
+      },
+      "ui_cases": {
+        "testChartCorrectionAndDeletionRefreshOverview": "passed",
+        "testChineseDarkOverview": "passed",
+        "testChineseLargePartialAndSingleScreens": "passed",
+        "testChineseOverviewHistoryPrivacyAndKeyboard": "passed",
+        "testConfirmationFailurePreservesInputAndRetry": "passed",
+        "testFirstInventoryAndRepeatedDraftColdLaunch": "passed",
+        "testLargeCompleteAmountAndNegativeLongName": "passed",
+        "testPrivacyKeepsSnapshotDetailAndRestoresAmountsOnlyOnRequest": "passed",
+        "testTrendAndCategoryDrillDownKeepLatestCompositionAndAdjacentModules": "passed"
+      },
+      "unit_cases_by_suite": {
+        "PersonalGrowthOSTests.AppCompositionTests": 26,
+        "PersonalGrowthOSTests.EntryDomainTests": 10,
+        "PersonalGrowthOSTests.ExternalCaptureTests": 27,
+        "PersonalGrowthOSTests.GoalFoundationTests": 13,
+        "PersonalGrowthOSTests.HabitFoundationTests": 73,
+        "PersonalGrowthOSTests.ImportExportRecoveryTests": 77,
+        "PersonalGrowthOSTests.ImportantDayDateTests": 11,
+        "PersonalGrowthOSTests.ImportantDayPersistenceTests": 8,
+        "PersonalGrowthOSTests.ImportantDayReminderTests": 14,
+        "PersonalGrowthOSTests.ImportantDayReviewFixTests": 17,
+        "PersonalGrowthOSTests.ImportantDayWidgetTests": 9,
+        "PersonalGrowthOSTests.InvestmentFoundationTests": 32,
+        "PersonalGrowthOSTests.InvestmentPersistenceTests": 36,
+        "PersonalGrowthOSTests.NetWorthTests": 16,
+        "PersonalGrowthOSTests.OrganizationSearchTests": 21,
+        "PersonalGrowthOSTests.PersistenceMediaFoundationTests": 35,
+        "PersonalGrowthOSTests.QuietWinsReaderTests": 5,
+        "PersonalGrowthOSTests.QuietWinsTests": 12,
+        "PersonalGrowthOSTests.SleepFoundationTests": 11,
+        "PersonalGrowthOSTests.SleepPersistenceTests": 4,
+        "PersonalGrowthOSTests.SleepReminderTests": 4,
+        "PersonalGrowthOSTests.SleepReviewRegressionTests": 23,
+        "PersonalGrowthOSTests.SyncAssetStoreTests": 6,
+        "PersonalGrowthOSTests.SyncBuildConfigurationTests": 10,
+        "PersonalGrowthOSTests.SyncCloudTransportTests": 28,
+        "PersonalGrowthOSTests.SyncCommitBoundaryTests": 2,
+        "PersonalGrowthOSTests.SyncCoordinatorTests": 31,
+        "PersonalGrowthOSTests.SyncDomainCodecTests": 11,
+        "PersonalGrowthOSTests.SyncDomainInstallerTests": 8,
+        "PersonalGrowthOSTests.SyncPersistenceTests": 18,
+        "PersonalGrowthOSTests.SyncProductIntegrationTests": 22,
+        "PersonalGrowthOSTests.TodoFoundationTests": 51,
+        "PersonalGrowthOSTests.TodoReminderTests": 31,
+        "PersonalGrowthOSTests.WeeklyReviewFoundationTests": 15,
+        "PersonalGrowthOSTests.WeightFoundationTests": 22
+      },
+      "issues": [],
+      "result_bundle": "/private/tmp/suixin-23-full-final.xcresult",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "Invalid frame dimension (negative or non-finite).",
+          "sourceURL": "file:///tmp/PGOS-UX-20261122/PersonalGrowthOS/PersonalGrowthOSApp.swift"
+        },
+        {
+          "issueType": "Runtime Warning",
+          "message": "Invalid frame dimension (negative or non-finite).",
+          "sourceURL": "file:///tmp/PGOS-UX-20261122/PersonalGrowthOS/PersonalGrowthOSApp.swift"
+        },
+        {
+          "issueType": "Runtime Warning",
+          "message": "Invalid frame dimension (negative or non-finite).",
+          "sourceURL": "file:///tmp/PGOS-UX-20261122/PersonalGrowthOS/PersonalGrowthOSApp.swift"
+        }
+      ]
+    },
+    {
+      "run": "release-verified",
+      "source": "04ce3eae564c7e75b43c56b94867103a7abb1dfb",
+      "log": "/private/tmp/suixin-23-release-verified.log",
+      "command": "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme PersonalGrowthOS -configuration Release -destination generic/platform=iOS -jobs 2 -derivedDataPath /private/tmp/suixin-23-release-dd CODE_SIGNING_ALLOWED=NO build",
+      "result": "SUCCEEDED"
+    }
+  ]
+}

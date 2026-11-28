@@ -52,6 +52,46 @@ final class OrganizationSearchTests: XCTestCase {
         XCTAssertEqual(try container.mainContext.fetch(FetchDescriptor<Tag>()).count, 1)
     }
 
+    func testInlineTagCreationReusesNormalizedIdentityAndRollsBackBothWrites() throws {
+        let container = try PersistenceContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let entry = Entry(body: "Remember this", createdAt: Date())
+        context.insert(entry)
+        try context.save()
+        let failing = TagLinkService(context: context, save: { throw InjectedOrganizationFailure.save })
+
+        XCTAssertThrowsError(try failing.createTag(displayName: "Focus", attachingTo: entry))
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Tag>()), 0)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ObjectLink>()), 0)
+
+        let service = TagLinkService(context: context)
+        let tag = try service.createTag(displayName: "Focus", attachingTo: entry)
+        let existing = try service.createTag(displayName: " ＦＯＣＵＳ ", attachingTo: entry)
+        XCTAssertEqual(existing.id, tag.id)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<Tag>()), 1)
+        let links = try context.fetch(FetchDescriptor<ObjectLink>())
+        XCTAssertEqual(links.map(\.sourceID), [entry.id])
+        XCTAssertEqual(links.map(\.targetID), [tag.id])
+    }
+
+    func testInlineTagFailureKeepsExistingTagAndRejectsMissingEntry() throws {
+        let container = try PersistenceContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let entry = Entry(body: "An entry", createdAt: Date())
+        context.insert(entry)
+        try context.save()
+        let service = TagLinkService(context: context)
+        let existing = try service.createTag(displayName: "Travel")
+        let failing = TagLinkService(context: context, save: { throw InjectedOrganizationFailure.save })
+        XCTAssertThrowsError(try failing.createTag(displayName: " TRAVEL ", attachingTo: entry))
+        let missing = Entry(body: "Never saved", createdAt: Date())
+        XCTAssertThrowsError(try service.createTag(displayName: "New tag", attachingTo: missing)) {
+            XCTAssertEqual($0 as? TagValidationError, .missingEndpoint)
+        }
+        XCTAssertEqual(try context.fetch(FetchDescriptor<Tag>()).map(\.id), [existing.id])
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<ObjectLink>()), 0)
+    }
+
     func testEntryTagLinkIsUniqueAndTagDeleteCleansLinksOnly() throws {
         let container = try PersistenceContainerFactory.makeInMemory()
         let context = container.mainContext
@@ -589,6 +629,49 @@ final class OrganizationSearchTests: XCTestCase {
                 return XCTFail("Expected invalid Link identity, got \($0)")
             }
             XCTAssertEqual(Set(ids), Set([first.id, duplicate.id]))
+        }
+    }
+
+    func testSearchSessionRefreshAndDeletionBetweenMatchAndDisplay() async throws {
+        let container = try PersistenceContainerFactory.makeInMemory()
+        let context = container.mainContext
+        let earlier = Entry(body: "ＦＯＣＵＳ", createdAt: Date(timeIntervalSince1970: 1))
+        let later = Entry(body: "focus", createdAt: Date(timeIntervalSince1970: 2))
+        context.insert(earlier)
+        context.insert(later)
+        try context.save()
+        let session = LocalSearchSession()
+        let original = try await session.search("focus", container: container, revision: 0)
+        XCTAssertEqual(try original.resolve(in: context).entries.map(\.id), [later.id, earlier.id])
+        context.delete(later)
+        earlier.body = "another topic"
+        try context.save()
+        XCTAssertEqual(try original.resolve(in: context).entries.map(\.id), [earlier.id])
+        let removed = try await session.search("focus", container: container, revision: 1)
+        XCTAssertTrue(try removed.resolve(in: context).entries.isEmpty)
+        let updated = try await session.search("another", container: container, revision: 1)
+        XCTAssertEqual(try updated.resolve(in: context).entries.map(\.id), [earlier.id])
+    }
+
+    func testPreparedSearchWithTenThousandChineseEntries() async throws {
+        let container = try PersistenceContainerFactory.makeInMemory()
+        let context = container.mainContext
+        for index in 0..<10_000 {
+            let topic = index.isMultiple(of: 100) ? "摄影" : "阅读"
+            context.insert(Entry(body: "第\(index)天，晚上散步后想记住一件小事。今天的主题是\(topic)，希望下次回顾时想起。",
+                                 createdAt: Date(timeIntervalSince1970: Double(index))))
+            if index % 1_000 == 999 { try context.save() }
+        }
+        let session = LocalSearchSession()
+        let clock = ContinuousClock()
+        let prepareStart = clock.now
+        try await session.prepare(container: container, revision: 0)
+        print("SEARCH_10000_PREPARE \(prepareStart.duration(to: clock.now))")
+        for (query, expected) in [("摄", 100), ("摄影", 100), ("不存在的词", 0), ("摄影", 100)] {
+            let start = clock.now
+            let hits = try await session.search(query, container: container, revision: 0)
+            XCTAssertEqual(try hits.resolve(in: context).entries.count, expected)
+            print("SEARCH_10000_RESULTS \(query) \(start.duration(to: clock.now))")
         }
     }
 

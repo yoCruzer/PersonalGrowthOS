@@ -285,6 +285,8 @@ struct ImportantDayEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Query private var existingDays: [ImportantDay]
     @State private var draft = ImportantDayDraft()
+    @State private var initialDraft = ImportantDayDraft()
+    @State private var confirmsDiscard = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var externalRouter = ImportantDayExternalRouter.shared
     @State private var syncBaseline: SyncEditorBaseline?
@@ -306,6 +308,10 @@ struct ImportantDayEditorView: View {
     @StateObject private var photoSession = PhotoInputSession()
     @State private var referenceDate = ImportantDayReferenceClock.now()
     private var today: ImportantCivilDay { .init(referenceDate) }
+    private var hasUnsavedChanges: Bool {
+        draft != initialDraft || confirmedOccurrence || useEntryPhoto || removeCover
+            || coverSource != nil || photoSession.isLoading
+    }
     private var valid: Bool { (try? draft.validate()) != nil && (sourceEntry == nil || confirmedOccurrence) && !calendarChanged && (!(day.flatMap { try? $0.rule().preset } == .anticipated && draft.rule.preset == .beginning) || confirmedActualBeginning) }
     var body: some View {
         NavigationStack {
@@ -404,7 +410,9 @@ struct ImportantDayEditorView: View {
             }
             .navigationTitle(day == nil ? String(localized: "Add Important Day") : String(localized: "Edit Important Day"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") {
+                    if hasUnsavedChanges { confirmsDiscard = true } else { dismiss() }
+                }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         if day == nil && existingDays.contains(where: { $0.title == draft.title.trimmingCharacters(in: .whitespacesAndNewlines) && (try? $0.rule()) == draft.rule }) { duplicateConfirmation = true }
@@ -429,6 +437,7 @@ struct ImportantDayEditorView: View {
                             draft.rule.preset = .beginning; draft.rule.perspective = .elapsed
                         }
                     }
+                    initialDraft = draft
                     acknowledgedCalendar = draft.rule.calendar; lastPreset = draft.rule.preset
                 } catch { self.error = String(localized: "The day cannot be edited because its saved data is invalid.") }
             }
@@ -445,6 +454,11 @@ struct ImportantDayEditorView: View {
             .confirmationDialog("A day with this name and date already exists", isPresented: $duplicateConfirmation, titleVisibility: .visible) {
                 Button("Create another day") { save() }
             }
+        }
+        .interactiveDismissDisabled(hasUnsavedChanges || saving)
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { photoSession.end(); dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
     }
     @ViewBuilder private var dateFields: some View {

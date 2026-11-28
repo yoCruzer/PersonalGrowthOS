@@ -86,6 +86,28 @@ final class ImportantDayReviewFixUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["General B"].firstMatch.exists)
         XCTAssertFalse(filter.exists)
     }
+    func testDayExitProtectsCalendarOnlyEditAndKeepsSavedDate() {
+        let app = launch()
+        openDay("Review lunar leap", app: app)
+        openReviewDayEditor(app)
+        let editor = app.navigationBars["Edit Important Day"]
+        editor.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        openReviewDayEditor(app)
+        selectEditorCalendar("Gregorian", app: app)
+        editor.swipeDown()
+        XCTAssertTrue(editor.exists)
+        editor.buttons["Cancel"].tap()
+        app.alerts.buttons["Keep Editing"].tap()
+        XCTAssertTrue(app.buttons["Use the date in the selected calendar"].exists)
+        editor.buttons["Cancel"].tap()
+        app.alerts.buttons["Discard"].tap()
+        openReviewDayEditor(app)
+        let leap = app.switches["Lunar leap month"]
+        scrollTo(leap, app: app)
+        XCTAssertEqual(leap.value as? String, "1")
+    }
+
     func testLunarLeapCalendarConfirmationCancelThenSaveAndReopen() {
         let app = launch(); openDay("Review lunar leap", app: app)
         func edit() {
@@ -98,6 +120,7 @@ final class ImportantDayReviewFixUITests: XCTestCase {
         app.buttons["important-day-calendar"].tap(); app.buttons["Gregorian"].tap()
         app.buttons["Use the date in the selected calendar"].tap(); XCTAssertTrue(app.buttons["important-day-save"].isEnabled)
         app.buttons["Cancel"].firstMatch.tap()
+        app.alerts.buttons["Discard"].tap()
         edit()
         let leap = app.switches["Lunar leap month"]; scrollTo(leap, app: app); XCTAssertEqual(leap.value as? String, "1")
         let calendar = app.buttons["important-day-calendar"]
@@ -164,6 +187,7 @@ final class ImportantDayReviewFixUITests: XCTestCase {
         XCTAssertFalse(app.buttons["important-day-save"].isEnabled)
         scrollTo(leap, app: app); XCTAssertEqual(leap.value as? String, "0")
         app.buttons["Cancel"].firstMatch.tap()
+        app.alerts.buttons["Discard"].tap()
     }
     func testUnconfirmedReverseCalendarRoundTripAndCancelPreserveSavedLunarFacts() {
         let app = launch(); openDay("Review lunar leap", app: app); openReviewDayEditor(app)
@@ -177,6 +201,7 @@ final class ImportantDayReviewFixUITests: XCTestCase {
         XCTAssertTrue(app.buttons["important-day-save"].isEnabled)
         let leap = app.switches["Lunar leap month"]; scrollTo(leap, app: app); XCTAssertEqual(leap.value as? String, "1")
         app.buttons["Cancel"].firstMatch.tap()
+        app.alerts.buttons["Discard"].tap()
         openReviewDayEditor(app)
         XCTAssertEqual(app.textFields["important-day-title"].value as? String, "Review lunar leap")
         XCTAssertTrue(app.staticTexts["important-day-preview"].label.contains("elapsed"))
@@ -230,6 +255,7 @@ final class ImportantDayReviewFixUITests: XCTestCase {
         app.buttons["capture-save"].tap()
         XCTAssertEqual(body.value as? String, "Draft survives target deletion")
         app.buttons["Cancel"].firstMatch.tap()
+        app.alerts.buttons["Discard"].tap()
         XCTAssertTrue(app.staticTexts["Day unavailable"].waitForExistence(timeout: 5))
     }
     func testSearchSubsetExplainsDisabledReorderAndClearsWithoutChangingFavorites() {

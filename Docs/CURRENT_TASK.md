@@ -1,3 +1,14 @@
+# 随心log 语音输入发行审计 — 2026-11-28
+
+Owner 授权在审计修复和验证通过后发 TestFlight。选择现有随心log 1.0.1 测试渠道。候选基线为远端最新 `testflight-suixinlog-ux-20261122` 的 `4191224`，避免回退从 Build 23 延续的 UX 修复。
+
+- 对照审计了原生短按和长按、麦克风与语音识别权限、前后台切换、音频路由变更、取消与重试、晚到回调、稿件和媒体追加、发布权限串和试用夹具。确认只以文字接入普通 Entry 的保存路径。
+- 修复权限弹窗恢复期间的抢跑、非活跃状态继续采音、音频服务重置后的旧引擎复用、音频缓冲与 `endAudio` 的竞争、重复启动以及后台预览可见性。每次开始识别前复核端侧支持。
+- 首轮本机执行见 `/private/tmp/PGOS-Voice-ReleaseAudit.log`。750 项单元中 744 通过、5 失败、1 跳过，5 项共同错误为 `insufficientCapacity`，涉及备份和旧库迁移。7 项 UI 全部通过。需在本机恢复可用空间后重跑全量单元并通过独立 CI。
+- 真实普通话离线转写、首次权限、触感、硬件中断和 VoiceOver 等待 Owner 在 TestFlight 实测。旧批次记录如下。
+
+---
+
 # 随心 Log 语音输入 — 2026-11-26
 
 Owner 已批准独立分支开发。验收以原生「记录」短按、从其他标签或已选中的「记录」长按、记录页语音按钮、实时预览、确认追加、取消保留草稿、权限拒绝后继续键入及普通 Entry 保存为准。当前分支 `codex/voice-capture`，基线 `d05b0a9`。
@@ -18,6 +29,22 @@ macOS 27.0.1 arm64、Xcode 27.2 (27B52)，隔离 iPhone 16 模拟器 iOS 27.0 (2
 模拟器语音 UI 使用合成转写，验证了原生手势、确认和取消、保存、拒绝权限后的键入。真实 iPhone 麦克风、首次授权弹窗、普通话离线转写、触感、VoiceOver 和 iOS 17 系统实跑均 NOT_RUN。用独立测试库在真机快速检查这些场景，并验证切后台会停止采音。未触发远端 CI 或发布流程。
 
 ---
+
+## 2026-11-22 资料库和待办中心
+
+本批边界为资料库两个回顾入口、待办中心的筛选恢复与保存反馈。交付到 `codex/suixinlog-ux-20261122` 并验证该提交的 iOS CI。保留已有功能和“快速记录”，验证范围与真机待验项见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。
+
+## 2026-11-22 照片预览与成长页入口
+
+按 Owner 指定顺序完成全屏照片手势与成长页入口分组，交付分支为 `codex/suixinlog-ux-20261122`。本批交接以指定分支的独立 CI 为准。设置“快速记录”和现有八个成长模块保留。下一候选为资料库两种回顾的入口文案。详见[优先级与验证记录](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。
+
+## 2026-11-22 第二批体验优化
+
+Owner 批准推送 `yoCruzer/PersonalGrowthOS` 的 `codex/suixinlog-ux-20261122`，首轮 CI 通过后依次处理退出保护和搜索响应。待办、重要日子和共用搜索的复现、修改、验证边界见[体验报告](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。设置页“快速记录”按 Owner 决定保留。后续候选按报告继续排序；本批交接为指定分支及其 CI。
+
+## 2026-11-22 随心log Build 23 体验优化交接
+
+本轮起点为 TestFlight 1.0.1（23）对应的 `3be8223`。本批交付为本地分支 `codex/suixinlog-ux-20261122` 的[问题优先级、前后截图及走查记录](SUIXINLOG_BUILD23_EXPERIENCE_ZH.md)。下一批优先把有改动才确认的退出保护延伸到待办与重要日子，然后验证大库搜索的键盘输入延迟。成长页分组、图片缩放与回顾入口文案的验收任务已列入报告。设置页“快速记录”为精简候选，任何入口或功能删除均须先由 Owner 确认。真机签名包、VoiceOver、系统交付和双设备项按 Owner 选择保留为 NOT_RUN。
 
 > 2026-11-21 PR #21 最终复核。修复三方同名标签逐个改名，以及删除重复事实前遗漏并发版本引用的问题。当前候选在 Xcode 27.2、iOS 27.0 的 PGOS-Release21-Audit 模拟器完成整个 PersonalGrowthOSTests，737/737 通过，0 跳过，含真实 32 MB 隔离卷。命令为 `xcodebuild test -scheme PersonalGrowthOS -only-testing:PersonalGrowthOSTests -parallel-testing-enabled NO`，结果在 `/private/tmp/pgos-1121-unit.xcresult`。PR #21 已合并至 main（a1f29f8）。Owner 决定跨 UUID 身份冲突、恢复工作区重连这两项真实双设备 CloudKit 专项人工验证本轮主动跳过（NOT_RUN），无需另行安排；自动化回归通过。合并与最终 CI 结果见 [PR #21](https://github.com/yoCruzer/PersonalGrowthOS/pull/21)。App Store 1.0 (21) 的发行源码为 `321219f61fd2dedf3be69d6f49c3af23896cccd4`。
 
