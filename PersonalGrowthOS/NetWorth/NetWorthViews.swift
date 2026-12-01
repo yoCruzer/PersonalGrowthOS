@@ -261,7 +261,11 @@ struct NetWorthEditorView: View {
     @State private var addItem = false
     @State private var discard = false
     @State private var injectedConfirmFailure = false
-    @FocusState private var focused: UUID?
+    private enum Field: Hashable {
+        case amount(UUID)
+        case note
+    }
+    @FocusState private var focused: Field?
     init(initial: NetWorthSnapshotValue) { self.initial = initial; _draft = State(initialValue: initial) }
     var body: some View {
         Form {
@@ -281,7 +285,10 @@ struct NetWorthEditorView: View {
             Section {
                 Toggle("Statistical scope adjusted", isOn: $draft.scopeAdjusted).onChange(of: draft.scopeAdjusted) { _, _ in persist() }
                 Text("Mark this when adding previously omitted assets or changing the family's scope, not for transfers between accounts.").font(.footnote).foregroundStyle(.secondary)
-                TextField("Snapshot note", text: $draft.note, axis: .vertical).onChange(of: draft.note) { _, _ in persist() }
+                TextField("Snapshot note", text: $draft.note, axis: .vertical)
+                    .focused($focused, equals: .note)
+                    .accessibilityIdentifier("net-worth-snapshot-note")
+                    .onChange(of: draft.note) { _, _ in persist() }
             }
             Section {
                 Button("Save confirmed snapshot") { save() }.font(.headline).accessibilityIdentifier("net-worth-confirm")
@@ -292,7 +299,15 @@ struct NetWorthEditorView: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Continue later") { if persist() { dismiss() } } }
             ToolbarItem(placement: .confirmationAction) { Button("Save") { focused = nil; save() } }
-            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focused = nil } }
+            if focused != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { focused = nil } label: {
+                        Image(systemName: "keyboard.chevron.compact.down").frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel("Done")
+                    .accessibilityIdentifier("net-worth-dismiss-keyboard")
+                }
+            }
         }
         .sheet(isPresented: $addItem) { NavigationStack { NetWorthItemEditor(value: .init(name: "", side: .asset, category: .cash), recordsAmount: true, day: draft.day) { item, row in
             if !draft.items.contains(where: { $0.id == item.id }) { draft.items.append(row ?? NetWorthSnapshotItem(item)); persist() }
@@ -317,7 +332,7 @@ struct NetWorthEditorView: View {
             Toggle("Include in this snapshot", isOn: Binding(get: { draft.items[index].included }, set: { draft.items[index].included = $0; persist() }))
             if row.included {
                 TextField("New amount · blank means unknown", text: Binding(get: { draft.items[index].inputText ?? "" }, set: { draft.items[index].inputText = $0; persist() }))
-                    .keyboardType(.decimalPad).focused($focused, equals: row.id).monospacedDigit().accessibilityIdentifier("net-worth-amount-\(index)")
+                    .keyboardType(.decimalPad).focused($focused, equals: .amount(row.id)).monospacedDigit().accessibilityIdentifier("net-worth-amount-\(index)")
                 Text(row.pending ? String(localized: "Awaiting confirmation") : row.state.title).font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Button("Use previous") { draft.items[index].inputText = nil; draft.items[index].pending = false; draft.items[index].state = row.cents == nil ? .unknown : .carriedForward; persist() }.disabled(row.cents == nil)

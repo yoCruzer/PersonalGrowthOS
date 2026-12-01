@@ -100,6 +100,22 @@ final class NetWorthUITests: XCTestCase {
         open(negative,chinese:true);XCTAssertEqual(negative.staticTexts["net-worth-main"].label,"-10,000.00");shot(negative,"V8-negative")
         let items=negative.buttons["余额项目"];reveal(items,negative);items.tap();shot(negative,"V8-long-name")
     }
+    func testSnapshotNoteKeyboardDismissesWithoutClosingOrLosingTheDraft() {
+        let app = launch(["-PGOSNetWorthFixture", "-PGOSNetWorthSingle", "-PGOSNetWorthOneItem"], chinese: true)
+        open(app, chinese: true)
+        app.buttons["net-worth-record"].tap()
+        let note = app.descendants(matching: .any).matching(identifier: "net-worth-snapshot-note").firstMatch
+        reveal(note, app)
+        note.tap()
+        note.typeText("Synthetic note")
+        let done = app.buttons["net-worth-dismiss-keyboard"]
+        XCTAssertTrue(done.isHittable)
+        done.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["盘点 · 人民币"].exists)
+        XCTAssertEqual(note.value as? String, "Synthetic note")
+    }
+
     func testConfirmationFailurePreservesInputAndRetry() {
         let app=launch(["-PGOSNetWorthFixture","-PGOSNetWorthSingle","-PGOSNetWorthOneItem","-PGOSNetWorthConfirmFailure"],chinese:true)
         open(app,chinese:true);app.buttons["net-worth-record"].tap()

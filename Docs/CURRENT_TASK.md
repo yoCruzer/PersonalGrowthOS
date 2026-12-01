@@ -20,6 +20,7 @@ macOS 27.0.1、Xcode 27.2（27B52）、iPhone 16 模拟器 iOS 27.0。使用独�
 - 搜索基准使用一万条合成记录、同一组 9900 个匹配项。主线程取回全部记录 69.66 ms，取回前 30 条 5.20 ms。指标只覆盖取回匹配对象的阶段。农历基准使用本机优化构建、两版各三个新进程、每次 100 个周年日期。中位数从 145.95 ms 降至 6.37 ms，逐项核对得到相同日期。
 - 最终 `xcodebuild test-without-building -scheme PersonalGrowthOS -destination 'platform=iOS Simulator,id=B23FB8C2-9B94-429C-9D0B-C0B3DB4F27B7' -derivedDataPath /private/tmp/SuixinQualityDD -parallel-testing-enabled NO -collect-test-diagnostics never -resultBundlePath /private/tmp/suixin-quality-final-unit.xcresult -only-testing:PersonalGrowthOSTests`。755/755 通过、0 跳过，包含隔离低空间卷。初轮完整运行中设置页异步等待曾超时，定向及最终完整运行均通过。
 - `final-ui2` 的 4/4 通过，覆盖第二页搜索、重要日子、活动编辑与睡眠保存/重启/修改/删除。睡眠用例选择已过早晨的时区，能在凌晨验证同样的规则。实看深色超大字号截图，时间投入中选中的长活动名完整换行，重要日子日期预览可读。`warmroute` 的 1/1 通过。三个最终结果包均为 0 失败、0 跳过、0 运行警告。
+- 五个补充端到端场景在 `growth-endpoints` 全过，涵盖农历原始发生日、过去记录确认、计时器前后台及冷启动、净资产确认失败重试与隐私遮挡。金额字段唤起键盘时有一条 SwiftUI 无效尺寸警告，`keyboard-recheck` 可重复。将收键盘操作移到导航栏，金额和多行备注共用显式焦点；保存与稍后继续可直接访问。修正后的 `xcodebuild test -scheme PersonalGrowthOS` 在 iPhone 16 的 `keyboard-fix` 3/3 通过、零运行警告，实看金额输入及导航栏。iPhone 13 mini、iOS 27.0、深色模式的 `test-without-building` 在 `narrow` 3/3 通过、零运行警告，实看超大字号下的净资产状态、小数金额以及重要日子日期预览，又实测备注输入、收键盘与保留内容。
 - 真机私有图库、相机、硬件触感、真实语音、VoiceOver 实听和 iOS 17 实机运行待体验。系统选图器使用专用模拟器的合成图片。没有读取用户私人日志。
 
 ---
