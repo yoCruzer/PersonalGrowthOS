@@ -550,14 +550,25 @@ private struct EntryEditorView: View {
                 Section("Add Photos") {
                     PhotosPicker(
                         selection: $selectedItems,
-                        maxSelectionCount: remainingSlots,
+                        maxSelectionCount: max(1, remainingSlots),
+                        selectionBehavior: .ordered,
                         matching: .images,
                         preferredItemEncoding: .current
                     ) {
                         Label("Choose up to \(remainingSlots)", systemImage: "photo.on.rectangle")
                     }
                     .disabled(remainingSlots == 0 || inputSession.isLoading)
-                    if inputSession.isLoading { ProgressView("Loading photos…") }
+                    if inputSession.isLoading {
+                        HStack {
+                            ProgressView("Loading photos…")
+                            Spacer()
+                            Button("Cancel") {
+                                inputSession.cancelCurrent()
+                                selectedItems = []
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
                 }
                 if let errorMessage {
                     Section { Text(errorMessage).foregroundStyle(.red) }
@@ -603,34 +614,14 @@ private struct EntryEditorView: View {
             return count
         }
         let task = Task {
-            var newURLs: [URL] = []
             do {
-                var sources: [MediaSource] = []
-                for (index, item) in items.enumerated() {
-                    guard let data = try await item.loadTransferable(type: Data.self) else {
-                        throw CaptureImageLoadError.noData
-                    }
-                    try Task.checkCancellation()
-                    guard let type = item.supportedContentTypes.first(where: { $0.conforms(to: .image) }),
-                          let fileExtension = type.preferredFilenameExtension else {
-                        throw CaptureImageLoadError.unsupportedType
-                    }
-                    let url = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("PGOS-Edit-\(UUID().uuidString).\(fileExtension)")
-                    try data.write(to: url, options: .atomic)
-                    newURLs.append(url)
-                    sources.append(MediaSource(
-                        url: url,
-                        originalFilename: "Selected Photo \(existingAddedCount + index + 1).\(fileExtension)",
-                        contentType: type.preferredMIMEType ?? "image/\(fileExtension)"
-                    ))
-                }
+                let sources = try await selectedPhotoSources(items, startingAt: existingAddedCount + 1)
                 guard inputSession.finish(operation, sources: sources, replacing: false) else { return }
                 imageItems.append(contentsOf: sources.map { .added(UUID(), $0) })
                 selectedItems = []
             } catch {
-                for url in newURLs { try? FileManager.default.removeItem(at: url) }
                 if inputSession.finish(operation, sources: [], replacing: false) {
+                    selectedItems = []
                     errorMessage = String(localized: "The new photos could not be loaded. Your edits are still here.")
                 }
             }

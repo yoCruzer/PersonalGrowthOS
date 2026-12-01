@@ -31,7 +31,10 @@ extension ImportantDayDateRule {
         [leapDayRule?.label, leapMonthRule?.label, shortMonthRule?.label].compactMap { $0 }.joined(separator: " · ")
     }
     func distanceDescription(today: ImportantCivilDay) -> String {
-        guard let result = try? ImportantDayDateEngine.evaluate(self, today: today) else { return String(localized: "Date outside supported range or invalid") }
+        distanceDescription(result: try? ImportantDayDateEngine.evaluate(self, today: today))
+    }
+    func distanceDescription(result: ImportantDayDateResult?) -> String {
+        guard let result else { return String(localized: "Date outside supported range or invalid") }
         if result.signedDays == 0 { return String(localized: "It is today") }
         if result.signedDays > 0 { return String(localized: "In \(result.signedDays) days") }
         if preset == .anticipated { return String(localized: "Planned day passed \(-result.signedDays) days ago") }

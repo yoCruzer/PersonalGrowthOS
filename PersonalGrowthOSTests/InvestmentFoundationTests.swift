@@ -26,6 +26,17 @@ import XCTest
         let id=UUID();try service.start(activityID:activity,participantID:participant,operationID:id,target:target,zone:zone)
         return (service,id)
     }
+    func testKeyboardDecimalMinutesAcceptLocalizedAndExistingDraftText() {
+        XCTAssertEqual(InvestmentFormatting.accumulated(45 * 60), String(localized: "\(45) min"))
+        XCTAssertEqual(InvestmentFormatting.accumulated(2 * 3600), String(localized: "\(2) h"))
+        XCTAssertEqual(InvestmentFormatting.accumulated(3660), String(localized: "\(1) h \(1) min"))
+        let comma = Locale(identifier: "de_DE")
+        XCTAssertEqual(InvestmentFormatting.parseMinutes("１，５", locale: comma), 1.5)
+        XCTAssertEqual(InvestmentFormatting.parseMinutes("1.5", locale: comma), 1.5)
+        XCTAssertEqual(InvestmentFormatting.parseMinutes("１．５", locale: Locale(identifier: "zh_CN")), 1.5)
+        XCTAssertNil(InvestmentFormatting.parseMinutes("1,2,3", locale: comma))
+    }
+
     func testF1ProductionSamplerSelectsContinuousNotAwakeAndLiveClockIsProcessScoped() {
         let wall=Date(timeIntervalSince1970:1792113600)
         let reading=InvestmentClock.sample(wall:wall,continuousElapsed:123456.75,awakeUptime:12.5,processID:"synthetic-continuous-process")

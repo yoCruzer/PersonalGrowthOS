@@ -90,6 +90,35 @@ final class AppLaunchSmokeTests: XCTestCase {
         }
     }
 
+    func testSearchLoadsOlderMatchingEntriesAndOpensTheRightOne() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-PGOSSearchTypingFixture",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        app.buttons["library-search-button"].tap()
+        let field = app.searchFields.firstMatch
+        field.tap()
+        field.typeText("99")
+        let more = app.buttons["search-more-entries"]
+        let list = app.collectionViews["search-results-list"]
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.17))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        for _ in 0..<18 where !(more.exists && more.isHittable) { list.swipeUp() }
+        XCTAssertTrue(more.isHittable)
+        more.tap()
+        let matches = (0..<10_000).reversed().filter { String($0).contains("99") }
+        let older = app.staticTexts["第\(matches[30])天，晚上散步后想记住一件小事。"]
+        for _ in 0..<5 where !older.isHittable { list.swipeUp() }
+        XCTAssertTrue(older.isHittable)
+        older.tap()
+        XCTAssertTrue(app.buttons["entry-edit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(older.exists)
+    }
+
     func testInlineTagAndTimelineSearchThenConfirmTagDeletion() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -358,6 +358,11 @@ struct NetWorthItemEditor: View {
     @State private var amountText = ""
     @State private var estimated = false
     @State private var error: String?
+    @State private var original: NetWorthItemValue?
+    @State private var confirmsDiscard = false
+    private var hasEdits: Bool {
+        original.map { $0 != value } == true || !amountText.isEmpty || estimated
+    }
     var body: some View {
         Form {
             Section {
@@ -379,8 +384,16 @@ struct NetWorthItemEditor: View {
             } footer: { Text("Do not enter account numbers, addresses or identity documents.") }
             if let error { Text(error).foregroundStyle(.secondary) }
         }.navigationTitle("Balance item").navigationBarTitleDisplayMode(.inline)
+            .onAppear { if original == nil { original = value } }
+            .interactiveDismissDisabled(hasEdits)
+            .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep Editing", role: .cancel) {}
+            }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if hasEdits { confirmsDiscard = true } else { dismiss() } }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") {
                     do {
                         var row = NetWorthSnapshotItem(value)

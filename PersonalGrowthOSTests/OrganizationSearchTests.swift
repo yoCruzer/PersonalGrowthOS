@@ -647,6 +647,8 @@ final class OrganizationSearchTests: XCTestCase {
         earlier.body = "another topic"
         try context.save()
         XCTAssertEqual(try original.resolve(in: context).entries.map(\.id), [earlier.id])
+        XCTAssertTrue(try original.entries(in: context, range: 0..<1).isEmpty)
+        XCTAssertEqual(try original.entries(in: context, range: 1..<2).map(\.id), [earlier.id])
         let removed = try await session.search("focus", container: container, revision: 1)
         XCTAssertTrue(try removed.resolve(in: context).entries.isEmpty)
         let updated = try await session.search("another", container: container, revision: 1)
@@ -667,6 +669,22 @@ final class OrganizationSearchTests: XCTestCase {
         let prepareStart = clock.now
         try await session.prepare(container: container, revision: 0)
         print("SEARCH_10000_PREPARE \(prepareStart.duration(to: clock.now))")
+        let broad = try await session.search("阅读", container: container, revision: 0)
+        let firstStart = clock.now
+        let first = try broad.resolve(in: context, entryLimit: 30)
+        print("SEARCH_BROAD_FIRST rows=\(first.entries.count) resolve=\(firstStart.duration(to: clock.now))")
+        XCTAssertEqual(first.entries.count, 30)
+        XCTAssertEqual(broad.entryCount, 9_900)
+        let resolveStart = clock.now
+        let all = try broad.resolve(in: context)
+        print("SEARCH_BROAD_FULL rows=\(all.entries.count) resolve=\(resolveStart.duration(to: clock.now))")
+        XCTAssertEqual(all.entries.count, 9_900)
+        let expected = (0..<10_000).reversed().filter { !$0.isMultiple(of: 100) }
+        func indices(_ entries: [Entry]) -> [Int] { entries.map { Int($0.createdAt.timeIntervalSince1970) } }
+        XCTAssertEqual(indices(first.entries), Array(expected.prefix(30)))
+        XCTAssertEqual(indices(try broad.entries(in: context, range: 30..<60)), Array(expected[30..<60]))
+        XCTAssertEqual(indices(try broad.entries(in: context, range: 9_890..<9_920)), Array(expected.suffix(10)))
+        XCTAssertTrue(try broad.entries(in: context, range: 9_900..<9_930).isEmpty)
         for (query, expected) in [("摄", 100), ("摄影", 100), ("不存在的词", 0), ("摄影", 100)] {
             let start = clock.now
             let hits = try await session.search(query, container: container, revision: 0)

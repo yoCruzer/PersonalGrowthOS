@@ -427,7 +427,7 @@ struct EntryFollowUpMatch: Sendable {
 }
 
 struct LocalSearchResults {
-    let entries: [Entry]
+    var entries: [Entry]
     let tags: [Tag]
     let habits: [Habit]
     let goals: [Goal]
@@ -537,23 +537,37 @@ struct LocalSearchMatches: Sendable {
     fileprivate var ids: [LocalSearchIndex.Section: [UUID]] = [:]
     fileprivate var followUps: [UUID: EntryFollowUpMatch] = [:]
 
-    @MainActor func resolve(in context: ModelContext) throws -> LocalSearchResults {
-        // A row can disappear after the worker captured its ID. Fetch live rows and keep the original order.
+    var entryCount: Int { ids[.entry]?.count ?? 0 }
+
+    @MainActor func entries(in context: ModelContext, range: Range<Int>) throws -> [Entry] {
+        let matches = ids[.entry] ?? []
+        return try load(matches[range.clamped(to: matches.indices)], key: \Entry.id, in: context) { batch in
+            #Predicate { batch.contains($0.id) }
+        }
+    }
+
+    // Rows may disappear after matching. Advance by matched IDs, keeping live rows in index order.
+    @MainActor private func load<T: PersistentModel>(_ matches: ArraySlice<UUID>, key: KeyPath<T, UUID>,
+                                                      in context: ModelContext,
+                                                      predicate: ([UUID]) -> Predicate<T>) throws -> [T] {
+        var values: [T] = []
+        for start in stride(from: matches.startIndex, to: matches.endIndex, by: 400) {
+            try Task.checkCancellation()
+            let batch = Array(matches[start..<min(start + 400, matches.endIndex)])
+            let rows = try context.fetch(FetchDescriptor<T>(predicate: predicate(batch)))
+            let byID = Dictionary(rows.map { ($0[keyPath: key], $0) }, uniquingKeysWith: { first, _ in first })
+            values.append(contentsOf: batch.compactMap { byID[$0] })
+        }
+        return values
+    }
+
+    @MainActor func resolve(in context: ModelContext, entryLimit: Int? = nil) throws -> LocalSearchResults {
         func load<T: PersistentModel>(_ section: LocalSearchIndex.Section, _ key: KeyPath<T, UUID>,
                                       _ predicate: ([UUID]) -> Predicate<T>) throws -> [T] {
-            let matches = ids[section] ?? []
-            var values: [T] = []
-            for start in stride(from: 0, to: matches.count, by: 400) {
-                try Task.checkCancellation()
-                let batch = Array(matches[start..<min(start + 400, matches.count)])
-                let rows = try context.fetch(FetchDescriptor<T>(predicate: predicate(batch)))
-                let byID = Dictionary(rows.map { ($0[keyPath: key], $0) }, uniquingKeysWith: { first, _ in first })
-                values.append(contentsOf: batch.compactMap { byID[$0] })
-            }
-            return values
+            try self.load((ids[section] ?? [])[...], key: key, in: context, predicate: predicate)
         }
         return try LocalSearchResults(
-            entries: load(.entry, \Entry.id) { batch in #Predicate { batch.contains($0.id) } },
+            entries: entries(in: context, range: 0..<(entryLimit ?? entryCount)),
             tags: load(.tag, \Tag.id) { batch in #Predicate { batch.contains($0.id) } },
             habits: load(.habit, \Habit.id) { batch in #Predicate { batch.contains($0.id) } },
             goals: load(.goal, \Goal.id) { batch in #Predicate { batch.contains($0.id) } },

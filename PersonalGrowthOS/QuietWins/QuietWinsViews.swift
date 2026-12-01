@@ -57,8 +57,9 @@ struct QuietWinsView: View {
                 #endif
             }
             if failed {
-                ContentUnavailableView("Unable to Load Evidence", systemImage: "exclamationmark.triangle",
-                    description: Text("Your records are unchanged. Try opening this page again."))
+                ContentUnavailableView {
+                    Label("Unable to Load Evidence", systemImage: "exclamationmark.triangle")
+                } actions: { Button("Retry") { refresh += 1 } }
             } else if let projection {
                 if projection.cards.isEmpty {
                     ContentUnavailableView("Quiet Wins", systemImage: "leaf",
@@ -166,9 +167,13 @@ struct QuietWinsEvidenceView: View {
                         ForEach(card.sources) { source in sourceLink(source) }
                     }
                 }
+            } else if failed {
+                ContentUnavailableView {
+                    Label("Unable to Load Evidence", systemImage: "exclamationmark.triangle")
+                } actions: { Button("Retry") { refresh += 1 } }
             } else if loaded {
-                ContentUnavailableView(failed ? "Unable to Load Evidence" : "Evidence No Longer Available",
-                    systemImage: "leaf", description: Text("The current source records determine this reflection."))
+                ContentUnavailableView("Evidence No Longer Available", systemImage: "leaf",
+                    description: Text("The current source records determine this reflection."))
             } else { ProgressView().accessibilityLabel("Loading evidence") }
         }
         .navigationTitle("Evidence")

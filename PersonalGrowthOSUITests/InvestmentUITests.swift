@@ -259,7 +259,10 @@ final class InvestmentUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout:5))
         openHub(app,chinese:true);create(app)
         let record=button("investment-record-",app);reveal(record,app);record.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@","投入活动")).firstMatch.exists)
+        let activityPicker = app.buttons["investment-selected-activity"]
+        XCTAssertEqual(activityPicker.label, "投入活动")
+        XCTAssertEqual(activityPicker.value as? String, "Synthetic Reading")
+        XCTAssertTrue(activityPicker.isHittable)
         XCTAssertGreaterThanOrEqual(app.pickerWheels.count,3)
         let dateParts=(0..<3).map { index in
             Int((app.pickerWheels.element(boundBy:index).value as? String ?? "").prefix(while:{$0.isNumber}))

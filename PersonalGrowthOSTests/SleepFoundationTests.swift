@@ -13,6 +13,52 @@ import XCTest
         return draft
     }
     func records(_ container: ModelContainer) throws -> [SleepRecord] { try ModelContext(container).fetch(FetchDescriptor<SleepRecord>()) }
+    func testSleepSummaryDistinguishesBedtimeFromWakingAndMarksMidnight() throws {
+        var d = draft()
+        d.values.wake = nil
+        d.values.bedtime = .init(day: "2026-10-14", minute: 1410, precision: 60)
+        func summary() throws -> String {
+            let model = try SleepRecord(wakeDay: d.wakeDay, timeZoneID: d.timeZoneID, values: d.values, createdAt: instant(d.wakeDay))
+            return SleepFormatting.summary(try SleepRecordTransfer(model))
+        }
+        let end = String(localized: "\("00:30") next day")
+        XCTAssertTrue(try summary().contains(String(localized: "Bedtime \("23:30–" + end)")))
+        d.values.bedtime = nil
+        d.values.wake = .init(day: d.wakeDay, minute: 420, precision: 0)
+        XCTAssertTrue(try summary().contains(String(localized: "Getting up \("07:00")")))
+    }
+
+    func testReopeningSleepRefreshesUntouchedRecordsAndPreservesActualDrafts() throws {
+        let container = try PersistenceContainerFactory.makeInMemory()
+        let clock = instant("2026-10-16")
+        let workspace = SleepWorkspace(now: { clock })
+        let service = SleepService(context: container.mainContext, now: { clock })
+        let initial = draft()
+        let untouched = try workspace.session(day: initial.wakeDay)
+        _ = try service.save(initial)
+        workspace.refresh(container.mainContext)
+        let saved = try workspace.session(day: initial.wakeDay)
+        XCTAssertFalse(untouched === saved)
+        XCTAssertEqual(saved.draft.values.feeling, 4)
+        let model = try XCTUnwrap(records(container).first)
+        var otherEdit = try SleepDraft(model)
+        otherEdit.values.feeling = 2
+        _ = try service.save(otherEdit)
+        workspace.refresh(container.mainContext)
+        let refreshed = try workspace.session(day: initial.wakeDay)
+        XCTAssertEqual(refreshed.draft.values.feeling, 2)
+        refreshed.draft.values.note = "Keep my unfinished note"
+        var latest = try SleepDraft(XCTUnwrap(records(container).first))
+        latest.values.feeling = 1
+        _ = try service.save(latest)
+        workspace.refresh(container.mainContext)
+        let retained = try workspace.session(day: initial.wakeDay)
+        XCTAssertTrue(refreshed === retained)
+        XCTAssertEqual(retained.draft.values.note, "Keep my unfinished note")
+        XCTAssertThrowsError(try service.save(retained.draft))
+        XCTAssertEqual(try records(container).first?.values().feeling, 1)
+    }
+
     func testIntervalsPreserveOriginalBoundsAndDoNotInventMidpointSleep() throws {
         let d = draft(); let range = try XCTUnwrap(SleepRules.interval(d.values, zone: zone))
         XCTAssertEqual(range.lowerBound, 7.5 * 3600); XCTAssertEqual(range.upperBound, 8.25 * 3600)

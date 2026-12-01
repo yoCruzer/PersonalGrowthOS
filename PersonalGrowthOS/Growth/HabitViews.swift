@@ -10,12 +10,13 @@ struct GrowthView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
     @State private var counts: GrowthEntryCounts?
-    @State private var loadFailed = false
+    @State private var countsFailed = false
+    @State private var netWorthFailed = false
     @State private var netWorthCount: Int?
 
     var body: some View {
         List {
-            if loadFailed {
+            if countsFailed || netWorthFailed {
                 Section {
                     Text("Could not load growth counts").foregroundStyle(.secondary)
                     Button("Retry") { refreshCounts() }
@@ -73,15 +74,26 @@ struct GrowthView: View {
         .navigationTitle("Growth").accessibilityIdentifier("growth-view")
         .onAppear { refreshCounts() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { notification in
-            if GrowthEntryCounts.needsRefresh(notification) {refreshCounts()}
+            refreshCounts(changes: GrowthEntryCounts.changedEntities(notification))
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in refreshCounts() }
         .onChange(of: phase) { _, value in if value == .active { refreshCounts() } }
     }
 
-    private func refreshCounts() {
-        do { let (now,zone)=countClock(); counts = try GrowthEntryCounts(context: context,now:now,zone:zone); netWorthCount = try NetWorthService(context: context).read().history.count; loadFailed = false }
-        catch { counts = nil; loadFailed = true }
+    private func refreshCounts(changes: Set<String>? = nil) {
+        if changes?.isDisjoint(with: GrowthEntryCounts.sources) != true {
+            do {
+                let (now, zone) = countClock()
+                counts = try GrowthEntryCounts(context: context, now: now, zone: zone)
+                countsFailed = false
+            } catch { counts = nil; countsFailed = true }
+        }
+        if changes?.isDisjoint(with: ["NetWorthItem", "NetWorthSnapshot"]) != true {
+            do {
+                netWorthCount = try NetWorthService(context: context).read().history.count
+                netWorthFailed = false
+            } catch { netWorthCount = nil; netWorthFailed = true }
+        }
     }
 }
 
@@ -93,40 +105,49 @@ struct GrowthView: View {
     var sleepNights: Int
     var activities: Int
     var importantDays: Int
-    static func needsRefresh(_ notification:Notification) -> Bool {
-        // Never dereference the sender context after RunLoop delivery: its container
-        // may already have ended its lifetime. Persistent identifiers are value evidence.
-        // Skip only positively identified operation/session writes. Unknown payloads,
-        // bulk invalidation, metadata, imports and formal Growth facts stay conservative.
-        guard let info=notification.userInfo else {return true}
-        func value(_ key:ModelContext.NotificationKey) -> Any? {info[key] ?? info[key.rawValue]}
-        if let invalidation=value(.invalidatedAllIdentifiers) {
-            if let flag=invalidation as? Bool {if flag {return true}}
-            else if let ids=invalidation as? [PersistentIdentifier] {if !ids.isEmpty {return true}}
-            else if let ids=invalidation as? Set<PersistentIdentifier> {if !ids.isEmpty {return true}}
-            else {return true}
+    static let sources: Set<String> = ["Habit", "Goal", "WeightRecord", "SleepRecord", "InvestmentParticipant",
+                                       "InvestmentActivity", "ImportantDay"]
+
+    // Delivery is deferred. Use only value identifiers, never the sending context.
+    // A missing or bulk invalidation payload requests a full refresh.
+    static func changedEntities(_ notification: Notification) -> Set<String>? {
+        guard let info = notification.userInfo else { return nil }
+        func value(_ key: ModelContext.NotificationKey) -> Any? { info[key] ?? info[key.rawValue] }
+        if let invalidation = value(.invalidatedAllIdentifiers) {
+            if let flag = invalidation as? Bool { if flag { return nil } }
+            else if let ids = invalidation as? [PersistentIdentifier] { if !ids.isEmpty { return nil } }
+            else if let ids = invalidation as? Set<PersistentIdentifier> { if !ids.isEmpty { return nil } }
+            else { return nil }
         }
-        var identifiers:[PersistentIdentifier]=[]
-        for key in [ModelContext.NotificationKey.insertedIdentifiers,.updatedIdentifiers,.deletedIdentifiers] {
-            guard let raw=value(key) else {continue}
-            if let array=raw as? [PersistentIdentifier] {identifiers += array}
-            else if let set=raw as? Set<PersistentIdentifier> {identifiers += set}
-            else {return true}
+        var names: Set<String> = []
+        for key in [ModelContext.NotificationKey.insertedIdentifiers, .updatedIdentifiers, .deletedIdentifiers] {
+            guard let raw = value(key) else { continue }
+            if let array = raw as? [PersistentIdentifier] { names.formUnion(array.map(\.entityName)) }
+            else if let set = raw as? Set<PersistentIdentifier> { names.formUnion(set.map(\.entityName)) }
+            else { return nil }
         }
-        guard !identifiers.isEmpty else {return true}
-        return !identifiers.allSatisfy {["InvestmentOperation","InvestmentSession"].contains($0.entityName)}
+        return names.isEmpty ? nil : names
     }
     init(context: ModelContext, now: Date = Date(), zone: TimeZone = .current) throws {
         let read = ModelContext(context.container)
         habits = try read.fetchCount(FetchDescriptor<Habit>(predicate: #Predicate { $0.statusRawValue == "active" }))
         goals = try read.fetchCount(FetchDescriptor<Goal>(predicate: #Predicate { $0.statusRawValue == "active" }))
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = zone
-        let weights=try read.fetch(FetchDescriptor<WeightRecord>(predicate: #Predicate { $0.recordedAt <= now }))
-        let sleeps=try read.fetch(FetchDescriptor<SleepRecord>())
+        var weightDates = FetchDescriptor<WeightRecord>(predicate: #Predicate { $0.recordedAt <= now })
+        weightDates.propertiesToFetch = [\.recordedAt]
+        var sleepDates = FetchDescriptor<SleepRecord>()
+        sleepDates.propertiesToFetch = [\.wakeDay]
+        let weights = try read.fetch(weightDates)
+        let sleeps = try read.fetch(sleepDates)
         weightDays=Set(weights.map {calendar.startOfDay(for:$0.recordedAt)}).count
         sleepNights=Set(sleeps.map(\.wakeDay)).count
-        let me = try read.fetch(FetchDescriptor<InvestmentParticipant>()).first(where: \.isDefault)?.id
-        activities = try read.fetch(FetchDescriptor<InvestmentActivity>()).filter { $0.participantID == me && !$0.isArchived }.count
+        var participants = FetchDescriptor<InvestmentParticipant>(predicate: #Predicate { $0.isDefault })
+        participants.fetchLimit = 1
+        if let me = try read.fetch(participants).first?.id {
+            activities = try read.fetchCount(FetchDescriptor<InvestmentActivity>(predicate: #Predicate {
+                $0.participantID == me && !$0.isArchived
+            }))
+        } else { activities = 0 }
         importantDays = try read.fetchCount(FetchDescriptor<ImportantDay>(predicate: #Predicate { !$0.isArchived }))
 #if DEBUG
         GrowthCountReadProbe.reads.append((weights.count,sleeps.count))

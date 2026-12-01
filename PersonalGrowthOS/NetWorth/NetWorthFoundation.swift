@@ -17,16 +17,20 @@ enum NetWorthFailure: Error, LocalizedError {
 enum NetWorthMoney {
     static let maximum: Int64 = 9_000_000_000_000_000
     static func parse(_ text: String, locale: Locale = .current) throws -> Int64? {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: .widthInsensitive, locale: locale)
         if text.isEmpty { return nil }
         let separator = locale.decimalSeparator ?? "."
         let normalized = separator == "." ? text : text.replacingOccurrences(of: separator, with: ".")
         let parts = normalized.split(separator: ".", omittingEmptySubsequences: false)
         guard (1...2).contains(parts.count), !parts[0].isEmpty,
-              parts.allSatisfy({ $0.allSatisfy { $0 >= "0" && $0 <= "9" } }),
+              parts.allSatisfy({ $0.utf8.allSatisfy { (48...57).contains($0) } }),
               parts.count == 1 || (1...2).contains(parts[1].count),
               let whole = Int64(parts[0]), whole <= maximum / 100 else { throw NetWorthFailure.invalid }
-        let fraction = parts.count == 2 ? Int64(parts[1])! * (parts[1].count == 1 ? 10 : 1) : 0
+        var fraction: Int64 = 0
+        if parts.count == 2 {
+            guard let digits = Int64(parts[1]) else { throw NetWorthFailure.invalid }
+            fraction = digits * (parts[1].count == 1 ? 10 : 1)
+        }
         let cents = whole * 100 + fraction
         guard cents <= maximum else { throw NetWorthFailure.invalid }
         return cents

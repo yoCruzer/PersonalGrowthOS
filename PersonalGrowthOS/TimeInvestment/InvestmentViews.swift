@@ -69,7 +69,7 @@ import UIKit
     }
     var hasValidDuration: Bool {
         guard values.seconds.isFinite, values.seconds > 0,
-              let minutes = Double(durationText), minutes.isFinite, minutes > 0 else { return false }
+              let minutes = InvestmentFormatting.parseMinutes(durationText), minutes.isFinite, minutes > 0 else { return false }
         return abs(minutes * 60 - values.seconds) < 0.01
     }
     @discardableResult func persist(_ context: ModelContext,commit: ((ModelContext) throws -> Void)? = nil) -> Bool {
@@ -281,6 +281,11 @@ struct InvestmentEditorPersistenceFailure: Error, LocalizedError {
 }
 
 enum InvestmentFormatting {
+    static func parseMinutes(_ text: String, locale: Locale = .current) -> Double? {
+        let digits = text.folding(options: .widthInsensitive, locale: locale)
+        let decimal = locale.decimalSeparator ?? "."
+        return Double(digits.replacingOccurrences(of: decimal, with: "."))
+    }
     static func minutes(_ seconds: Double) -> String {
         var text = String(format:"%.8f",locale:Locale(identifier:"en_US_POSIX"),seconds / 60)
         while text.hasSuffix("0") { text.removeLast() }
@@ -306,7 +311,11 @@ enum InvestmentFormatting {
         if seconds < 1 && seconds > 0 { return String(localized: "Less than 1 second") }
         let total = Int(seconds.rounded(.down))
         if total < 60 { return String(localized: "\(total) sec") }
-        return String(localized: "\(total / 3600) h \((total / 60) % 60) min")
+        let hours = total / 3600
+        let minutes = total / 60 % 60
+        if hours == 0 { return String(localized: "\(minutes) min") }
+        if minutes == 0 { return String(localized: "\(hours) h") }
+        return String(localized: "\(hours) h \(minutes) min")
     }
     static func state(_ state: InvestmentTimerState) -> String {
         switch state {
@@ -409,7 +418,10 @@ struct InvestmentHubView: View {
                                 .accessibilityLabel("Edit activity").accessibilityIdentifier("investment-edit-activity-\(activity.id)")
                         }
                         if let review = workspace.review {
-                            Text("Total recorded: \(InvestmentFormatting.accumulated(review.activitySeconds[activity.id,default:0]))").monospacedDigit().accessibilityLabel("Total recorded investment")
+                            let duration = InvestmentFormatting.accumulated(review.activitySeconds[activity.id, default: 0])
+                            Text("Total recorded: \(duration)").monospacedDigit()
+                                .accessibilityLabel("Total recorded investment")
+                                .accessibilityValue(duration)
                         } else {
                             Text(workspace.reviewError ?? String(localized:"Unable to read investment statistics")).foregroundStyle(.red)
                             Button("Retry") { workspace.refresh(context,retry:true) }
@@ -613,23 +625,48 @@ struct InvestmentEditorView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var cancel = false
     @FocusState private var inputFocused: Bool
     @State private var confirmExact = false
     @State private var start = Date().addingTimeInterval(-2700)
     @State private var end = Date()
     private var zone: TimeZone { TimeZone(identifier:editor.values.timeZoneID) ?? .current }
+    private var activityPicker: some View {
+        Picker("Investment activity", selection: $editor.activityID) {
+            ForEach(workspace.myActivities.filter { !$0.isArchived || $0.id == editor.activityID }, id: \.id) {
+                Text($0.name).tag($0.id)
+            }
+        }
+    }
     var body: some View {
         Form {
             Section {
-                Picker("Investment activity",selection:$editor.activityID) {
-                    ForEach(workspace.myActivities.filter { !$0.isArchived || $0.id == editor.activityID },id:\.id) { Text($0.name).tag($0.id) }
+                Group {
+                    if typeSize.isAccessibilitySize {
+                        Menu {
+                            activityPicker.pickerStyle(.inline)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Investment activity").font(.subheadline).foregroundStyle(.secondary)
+                                HStack {
+                                    Text(workspace.name(editor.activityID))
+                                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                    Spacer()
+                                    Image(systemName: "chevron.up.chevron.down").font(.footnote)
+                                }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .accessibilityLabel("Investment activity")
+                        .accessibilityValue(workspace.name(editor.activityID))
+                        .accessibilityIdentifier("investment-selected-activity")
+                    } else { activityPicker }
                 }.disabled(editor.timerConfirmation)
                 InvestmentDateField("Occurrence date",selection:Binding(get:{ImportantCivilDay(identifier:editor.values.day)?.instant(minutes:720,timeZone:zone) ?? Date()},set:{ editor.values.day = ImportantCivilDay($0,timeZone:zone).identifier; if editor.values.evidence == .intervals { editor.values.spans = []; editor.values.evidence = .correctedDuration; editor.values.corrected = true }; persist() }),displayedComponents:.date)
                     .environment(\.timeZone,zone).accessibilityIdentifier("investment-date")
                 TextField("Duration in minutes",text:$editor.durationText).focused($inputFocused).keyboardType(.decimalPad).accessibilityIdentifier("investment-duration")
                     .onChange(of:editor.durationText) { _, text in
-                        if let minutes = Double(text), minutes.isFinite, minutes >= 0, minutes <= 527040 { editor.values.changeDuration(minutes * 60) }
+                        if let minutes = InvestmentFormatting.parseMinutes(text), minutes.isFinite, minutes >= 0, minutes <= 527040 { editor.values.changeDuration(minutes * 60) }
                         persist()
                     }
                 Text(InvestmentFormatting.evidence(editor.values.evidence)).font(.caption)

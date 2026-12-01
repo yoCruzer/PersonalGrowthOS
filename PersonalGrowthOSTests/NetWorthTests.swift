@@ -29,6 +29,8 @@ import CryptoKit
         XCTAssertEqual(try NetWorthMoney.parse("100.01"), 10001)
         XCTAssertEqual(try NetWorthMoney.parse("0,29", locale: Locale(identifier: "de_DE")), 29)
         for invalid in ["-1", "+1", "1e3", "NaN", "1.001", "1,000", ".", "1.", "90000000000000.01", "999999999999999999999"] { XCTAssertThrowsError(try NetWorthMoney.parse(invalid, locale: Locale(identifier: "en_US")), invalid) }
+        XCTAssertEqual(try NetWorthMoney.parse("１２３．０５", locale: Locale(identifier: "zh_CN")), 12_305)
+        XCTAssertThrowsError(try NetWorthMoney.parse("2.1️⃣", locale: Locale(identifier: "zh_CN")))
         XCTAssertEqual(try NetWorthMoney.sum([10,20]),30)
         XCTAssertThrowsError(try NetWorthMoney.sum([NetWorthMoney.maximum,1]))
         XCTAssertEqual(NetWorthMoney.decimal(-10001), "-100.01")

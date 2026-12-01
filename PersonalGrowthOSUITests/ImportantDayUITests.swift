@@ -11,8 +11,21 @@ final class ImportantDayUITests: XCTestCase {
         app.launch(); return app
     }
     private func scrollTo(_ element: XCUIElement, app: XCUIApplication) {
-        for _ in 0..<8 { if element.isHittable { return }; app.swipeUp() }
-        XCTAssertTrue(element.isHittable)
+        for _ in 0..<8 {
+            if element.exists && element.isHittable { return }
+            app.swipeUp()
+        }
+        if !element.isHittable {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Important day navigation"; shot.lifetime = .keepAlways; add(shot)
+            XCTFail(app.debugDescription)
+        }
+    }
+    private func openDays(_ app: XCUIApplication) {
+        app.tabBars.buttons["Growth"].tap()
+        let entry = app.buttons["growth-important-days"]
+        scrollTo(entry, app: app)
+        entry.tap()
     }
     private func acceptSystemOpenIfNeeded(_ app: XCUIApplication) {
         let predicate = NSPredicate(format: "label == %@ OR label == %@", "Open", "打开")
@@ -26,7 +39,7 @@ final class ImportantDayUITests: XCTestCase {
     }
     func testMinimalCreateWriteRelatedEntryAndRelaunch() {
         let app = launch(denied:true)
-        app.tabBars.buttons["Growth"].tap(); app.buttons["growth-important-days"].tap()
+        openDays(app)
         XCTAssertTrue(app.otherElements["important-days-list"].waitForExistence(timeout: 5) || app.navigationBars["Important Days"].exists)
         app.buttons["important-day-add"].tap()
         let title = app.textFields["important-day-title"]
@@ -70,7 +83,7 @@ final class ImportantDayUITests: XCTestCase {
     }
     func testExplicitPastLunarPeriodSavesActualCivilDateAndFiltersAfterRelaunch() {
         let app = launch(seed: true)
-        app.tabBars.buttons["Growth"].tap(); app.buttons["growth-important-days"].tap()
+        openDays(app)
         app.staticTexts["Synthetic lunar birthday · 合成农历生日"].firstMatch.tap()
         let toggle = app.switches["important-day-explicit-period"]; scrollTo(toggle, app: app)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
@@ -81,7 +94,7 @@ final class ImportantDayUITests: XCTestCase {
         let body = app.textViews["capture-body"]; body.tap(); body.typeText("Explicit 2024 lunar anniversary memory")
         app.buttons["capture-save"].tap()
         app.terminate(); app.launchArguments.removeAll { $0 == "-PGOSResetData" }; app.launch()
-        app.tabBars.buttons["Growth"].tap(); app.buttons["growth-important-days"].tap()
+        openDays(app)
         app.staticTexts["Synthetic lunar birthday · 合成农历生日"].firstMatch.tap()
         let period = app.buttons["important-day-period-filter"]; scrollTo(period, app: app); period.tap()
         app.buttons["General entries"].firstMatch.tap()
@@ -92,7 +105,7 @@ final class ImportantDayUITests: XCTestCase {
     }
     func testEditingPresetResetsExplicitPeriodBeforeWritingNewEntry() {
         let app = launch(seed: true)
-        app.tabBars.buttons["Growth"].tap(); app.buttons["growth-important-days"].tap()
+        openDays(app)
         app.staticTexts["Synthetic lunar birthday · 合成农历生日"].firstMatch.tap()
         let toggle = app.switches["important-day-explicit-period"]; scrollTo(toggle, app: app)
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
@@ -136,7 +149,7 @@ final class ImportantDayUITests: XCTestCase {
         XCTAssertTrue(app.buttons["important-day-write"].waitForExistence(timeout: 30))
         app.navigationBars.buttons["Done"].firstMatch.tap()
         XCTAssertEqual(body.value as? String, "Record draft survives widget route")
-        app.tabBars.buttons["Growth"].tap(); app.buttons["growth-important-days"].tap()
+        openDays(app)
         app.buttons["important-day-add"].tap()
         let title = app.textFields["important-day-title"]; title.tap(); title.typeText("Unfinished day editor")
         print("PGOS_ROUTE_UI_READY_2"); fflush(stdout)

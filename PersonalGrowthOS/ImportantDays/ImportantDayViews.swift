@@ -18,22 +18,8 @@ struct ImportantDaysView: View {
     @State private var referenceDate = ImportantDayReferenceClock.now()
     @Environment(\.scenePhase) private var scenePhase
     private var today: ImportantCivilDay { .init(referenceDate) }
-    private var visible: [ImportantDay] {
-        let q = TextSearchNormalizer.normalize(query)
-        return days.filter { $0.isArchived == showArchived && (q.isEmpty || TextSearchNormalizer.normalize($0.title + " " + $0.notes).contains(q)) }.sorted { a, b in
-            let ad = (try? a.rule()).flatMap { try? ImportantDayDateEngine.evaluate($0, today: today) }.map { $0.next ?? $0.displayDay }
-            let bd = (try? b.rule()).flatMap { try? ImportantDayDateEngine.evaluate($0, today: today) }.map { $0.next ?? $0.displayDay }
-            if ad != bd { return (ad ?? today) < (bd ?? today) }; return a.id.uuidString < b.id.uuidString
-        }
-    }
-    private var favorites: [ImportantDay] {
-        visible.filter { (try? $0.preferences().favoriteOrder) != nil }.sorted {
-            let a = (try? $0.preferences().favoriteOrder) ?? Int.max, b = (try? $1.preferences().favoriteOrder) ?? Int.max
-            return a == b ? $0.id.uuidString < $1.id.uuidString : a < b
-        }
-    }
-    private var others: [ImportantDay] { visible.filter { day in !favorites.contains { $0.id == day.id } } }
     var body: some View {
+        let sections = ImportantDayListSections(days: days, query: query, archived: showArchived, today: today)
         List {
             if hasSavedDay && !tipDismissed {
                 Section {
@@ -41,30 +27,40 @@ struct ImportantDaysView: View {
                     Button("Dismiss widget tip") { tipDismissed = true }
                 }
             }
-            if visible.isEmpty {
+            if sections.isEmpty {
                 ContentUnavailableView {
                     Label("Important Days", systemImage: "calendar")
                 } description: {
-                    Text(query.isEmpty ? String(localized: "A trip to look forward to, a beginning to remember, or an anniversary. Your examples stay yours to create.") : String(localized: "No matching days"))
-                } actions: { Button("Add Important Day") { adding = true } }
+                    if !query.isEmpty { Text("No matching days") }
+                    else if showArchived { Text("No archived days") }
+                    else { Text("A trip to look forward to, a beginning to remember, or an anniversary. Your examples stay yours to create.") }
+                } actions: {
+                    if !query.isEmpty { Button("Clear search") { query = "" } }
+                    else if showArchived { Button("Show active days") { showArchived = false } }
+                    else { Button("Add Important Day") { adding = true } }
+                }
             }
-            if !favorites.isEmpty {
+            if !sections.favorites.isEmpty {
                 Section("Frequently viewed") {
                     if !ImportantDayFavoritePolicy.canReorder(query: query) { Text("Clear search to reorder frequently viewed days.").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("important-day-reorder-search-note") }
-                    ForEach(favorites) { row($0).moveDisabled(!ImportantDayFavoritePolicy.canReorder(query: query)) }
+                    ForEach(sections.favorites) { row($0).moveDisabled(!ImportantDayFavoritePolicy.canReorder(query: query)) }
                         .onMove { offsets, destination in
                             guard ImportantDayFavoritePolicy.canReorder(query: query) else { return }
-                            var order = favorites; order.move(fromOffsets: offsets, toOffset: destination)
+                            var order = sections.favorites; order.move(fromOffsets: offsets, toOffset: destination)
                             do { try ImportantDayService(context: context, mediaStore: mediaStore).reorderFavorites(order.map(\.id))
                             } catch { self.error = String(localized: "The day could not be saved. Your changes are still here.") }
                         }
                 }
             }
-            Section(showArchived ? "Archived days" : "Next dates") {
-                ForEach(others.filter { (try? $0.rule()).map { $0.preset == .anniversary || (try? ImportantDayDateEngine.evaluate($0, today: today).next) != nil } ?? false }) { row($0) }
+            if !sections.upcoming.isEmpty {
+                Section(showArchived ? "Archived days" : "Next dates") {
+                    ForEach(sections.upcoming) { row($0) }
+                }
             }
-            Section("Past beginnings and plans") {
-                ForEach(others.filter { (try? $0.rule()).map { $0.preset != .anniversary && (try? ImportantDayDateEngine.evaluate($0, today: today).next) == nil } ?? true }) { row($0) }
+            if !sections.past.isEmpty {
+                Section("Past beginnings and plans") {
+                    ForEach(sections.past) { row($0) }
+                }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in referenceDate = ImportantDayReferenceClock.now() }
@@ -81,8 +77,47 @@ struct ImportantDaysView: View {
         .sheet(isPresented: $adding) { ImportantDayEditorView(mediaStore: mediaStore) }
         .alert("Important Day Update", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK", role: .cancel) {} } message: { Text(error ?? "") }
     }
-    private func row(_ day: ImportantDay) -> some View {
-        NavigationLink { ImportantDayDetailView(dayID: day.id, mediaStore: mediaStore, thumbnailStore: thumbnailStore) } label: { ImportantDayRow(day: day, today: today) }
+    private func row(_ item: ImportantDayListSections.Item) -> some View {
+        NavigationLink { ImportantDayDetailView(dayID: item.id, mediaStore: mediaStore, thumbnailStore: thumbnailStore) } label: {
+            ModuleEntryRow(title: item.day.title, subtitle: item.subtitle, systemImage: "calendar",
+                           value: item.day.isArchived ? String(localized: "Archived") : nil)
+                .accessibilityIdentifier("important-day-row-\(item.id)")
+        }
+    }
+}
+
+struct ImportantDayListSections {
+    struct Item: Identifiable {
+        let day: ImportantDay
+        let sortDay: ImportantCivilDay
+        let favoriteOrder: Int?
+        let subtitle: String?
+        var id: UUID { day.id }
+    }
+    private(set) var favorites: [Item] = []
+    private(set) var upcoming: [Item] = []
+    private(set) var past: [Item] = []
+    var isEmpty: Bool { favorites.isEmpty && upcoming.isEmpty && past.isEmpty }
+
+    init(days: [ImportantDay], query: String, archived: Bool, today: ImportantCivilDay) {
+        let term = TextSearchNormalizer.normalize(query)
+        for day in days where day.isArchived == archived {
+            guard term.isEmpty || TextSearchNormalizer.normalize(day.title + " " + day.notes).contains(term) else { continue }
+            let rule = try? day.rule()
+            let date = rule.flatMap { try? ImportantDayDateEngine.evaluate($0, today: today) }
+            let item = Item(day: day, sortDay: date?.next ?? date?.displayDay ?? today,
+                            favoriteOrder: try? day.preferences().favoriteOrder,
+                            subtitle: rule?.distanceDescription(result: date))
+            if item.favoriteOrder != nil { favorites.append(item) }
+            else if rule?.preset == .anniversary || date?.next != nil { upcoming.append(item) }
+            else { past.append(item) }
+        }
+        favorites.sort { ($0.favoriteOrder ?? .max, $0.id.uuidString) < ($1.favoriteOrder ?? .max, $1.id.uuidString) }
+        func byDate(_ lhs: Item, _ rhs: Item) -> Bool {
+            (lhs.sortDay, lhs.id.uuidString) < (rhs.sortDay, rhs.id.uuidString)
+        }
+        upcoming.sort(by: byDate)
+        past.sort(by: byDate)
     }
 }
 

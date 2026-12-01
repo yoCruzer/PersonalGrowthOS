@@ -8,7 +8,9 @@ import Charts
     var draft: SleepDraft
     var saving = false
     var error: String?
-    init(_ draft: SleepDraft) { self.draft = draft }
+    let original: SleepDraft
+    var hasEdits: Bool { draft != original }
+    init(_ draft: SleepDraft) { original = draft; self.draft = draft }
 }
 @MainActor @Observable final class SleepWorkspace {
     private let now: () -> Date
@@ -64,10 +66,11 @@ import Charts
         } catch { loadError = error.localizedDescription }
     }
     func session(day: String) throws -> SleepDraftSession {
-        if let existing = sessions[day] { return existing }
+        if let existing = sessions[day], existing.hasEdits || existing.saving { return existing }
         let draft: SleepDraft
         if let record = records.first(where: { $0.wakeDay == day }) { draft = try SleepDraft(record.model()) }
         else { draft = SleepDraft(day: day) }
+        if let existing = sessions[day], existing.original == draft { return existing }
         let session = SleepDraftSession(draft); sessions[day] = session; return session
     }
 }
@@ -106,8 +109,15 @@ enum SleepFormatting {
     static func summary(_ record: SleepRecordTransfer?) -> String {
         guard let record else { return String(localized: "Record last night's rest") }
         var parts: [String] = []
-        if let b = record.values.bedtime { parts.append(minute(b.minute) + (b.precision == 0 ? "" : "–" + minute(b.minute + b.precision))) }
-        if let w = record.values.wake { parts.append(minute(w.minute) + (w.precision == 0 ? "" : "–" + minute(w.minute + w.precision))) }
+        func clockRange(_ range: SleepRange) -> String {
+            let start = minute(range.minute)
+            guard range.precision > 0 else { return start }
+            let end = range.minute + range.precision
+            let endText = end >= 1440 ? String(localized: "\(minute(end)) next day") : minute(end)
+            return start + "–" + endText
+        }
+        if let bedtime = record.values.bedtime { parts.append(String(localized: "Bedtime \(clockRange(bedtime))")) }
+        if let wake = record.values.wake { parts.append(String(localized: "Getting up \(clockRange(wake))")) }
         if let f = record.values.feeling { parts.append(feeling(f)) }
         if record.values.bedtime == nil || record.values.wake == nil || record.values.feeling == nil { parts.append(String(localized: "Partial record")) }
         return parts.joined(separator: " · ")
@@ -168,6 +178,11 @@ struct SleepEditorLoader: View {
             workspace.refresh(context)
             do { if let error = workspace.loadError { self.error = error } else { session = try workspace.session(day: day) } }
             catch { self.error = error.localizedDescription }
+        }
+        .onDisappear {
+            if let session, !session.hasEdits, !session.saving, workspace.sessions[day] === session {
+                workspace.sessions[day] = nil
+            }
         }
     }
 }

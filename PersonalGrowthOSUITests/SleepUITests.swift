@@ -1,10 +1,19 @@
 import XCTest
 
 final class SleepUITests: XCTestCase {
-    private func launch(chinese: Bool = false, controls: Bool = false) -> XCUIApplication {
+    private func launch(chinese: Bool = false, controls: Bool = false, afterMorning: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", chinese ? "(zh-Hans)" : "(en)", "-AppleLocale", chinese ? "zh_CN" : "en_US", "-AppleInterfaceStyle", "Light"]
+        if afterMorning {
+            // Exercise a morning that has already happened, including when the host runs overnight.
+            let zone = ["Asia/Shanghai", "America/Los_Angeles", "Europe/London"].first { identifier in
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = TimeZone(identifier: identifier)!
+                return (9...21).contains(calendar.component(.hour, from: Date()))
+            }
+            app.launchEnvironment["TZ"] = zone
+        }
         if controls { app.launchArguments += ["-PGOSSleepRouteControlsTest"] }
         app.launch(); return app
     }
@@ -20,7 +29,7 @@ final class SleepUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
     func testMorningThreeChoicesSaveRestartReviewEditDeleteAndWeightFocus() {
-        let app = launch(); openToday(app)
+        let app = launch(afterMorning: true); openToday(app)
         XCTAssertFalse(app.buttons["sleep-save"].isEnabled); XCTAssertFalse(app.keyboards.firstMatch.exists)
         app.buttons["sleep-bed-menu"].tap(); app.buttons["sleep-bed-1380-30"].tap()
         app.buttons["sleep-wake-menu"].tap(); app.buttons["sleep-wake-420-15"].tap()
@@ -28,6 +37,7 @@ final class SleepUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sleep-save"].isHittable)
         attachment(app, "Sleep-English-three-choices")
         app.buttons["sleep-save"].tap()
+        XCTAssertTrue(app.buttons["sleep-save"].waitForNonExistence(timeout: 5), app.debugDescription)
         XCTAssertTrue(app.buttons["today-sleep"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["today-sleep"].label.contains("23:00"))
         let acknowledge=app.buttons["Got it"];XCTAssertTrue(acknowledge.waitForExistence(timeout:5));acknowledge.tap()

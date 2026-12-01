@@ -21,6 +21,24 @@ final class ImportantDayPersistenceTests: XCTestCase {
         d.preferences.desktopVisible = true; d.preferences.cropX = 0.3
         return d
     }
+    func testImportantDayListGroupsEachMatchOnceAndOrdersByDateOrFavoriteRank() throws {
+        let today = ImportantCivilDay(year: 2026, month: 6, day: 20)
+        func make(_ name: String, _ day: Int, rank: Int? = nil) throws -> ImportantDay {
+            try ImportantDay(title: name, notes: "memory", rule: .init(preset: .anticipated, calendar: .gregorian,
+                             year: 2026, month: 6, day: day), preferences: .init(favoriteOrder: rank))
+        }
+        let first = try make("First", 25, rank: 1), second = try make("Second", 21, rank: 2)
+        let past = try make("Past", 19), near = try make("Near", 20), later = try make("Later", 22)
+        let archived = try make("Archived", 26); archived.isArchived = true
+        let days = [later, second, past, archived, first, near]
+        let list = ImportantDayListSections(days: days, query: "ＭＥＭＯＲＹ", archived: false, today: today)
+        XCTAssertEqual(list.favorites.map(\.id), [first.id, second.id])
+        XCTAssertEqual(list.upcoming.map(\.id), [near.id, later.id])
+        XCTAssertEqual(list.past.map(\.id), [past.id])
+        XCTAssertEqual(list.upcoming.first?.subtitle, String(localized: "It is today"))
+        XCTAssertTrue(ImportantDayListSections(days: days, query: "other", archived: false, today: today).isEmpty)
+        XCTAssertEqual(ImportantDayListSections(days: days, query: "", archived: true, today: today).upcoming.map(\.id), [archived.id])
+    }
     func testDayEntryManyToManyDoesNotRewriteOriginalEvidenceAndDeletesOnlyReferences() throws {
         let (root, media, _) = try fixture(); addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let container = try PersistenceContainerFactory.makeInMemory(), context = container.mainContext

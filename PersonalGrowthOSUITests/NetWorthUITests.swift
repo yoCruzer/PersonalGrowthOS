@@ -19,6 +19,33 @@ final class NetWorthUITests: XCTestCase {
     func shot(_ app:XCUIApplication,_ name:String) {
         let a=XCTAttachment(screenshot:app.screenshot());a.name=name;a.lifetime = .keepAlways;add(a)
     }
+    func testBalanceItemCancelPreservesEditedAmountUntilExplicitDiscard() {
+        let app = launch()
+        open(app)
+        app.buttons["net-worth-record"].tap()
+        let add = app.buttons["net-worth-add-item"]
+        reveal(add, app)
+        add.tap()
+        let nav = app.navigationBars["Balance item"]
+        nav.buttons["Cancel"].tap()
+        XCTAssertTrue(nav.waitForNonExistence(timeout: 5))
+        add.tap()
+        let amount = app.textFields["net-worth-initial-amount"]
+        reveal(amount, app)
+        amount.tap()
+        amount.typeText("12.34")
+        nav.swipeDown()
+        XCTAssertTrue(nav.exists)
+        nav.buttons["Cancel"].tap()
+        app.alerts.buttons["Keep Editing"].tap()
+        XCTAssertEqual(amount.value as? String, "12.34")
+        nav.buttons["Cancel"].tap()
+        app.alerts.buttons["Discard"].tap()
+        XCTAssertTrue(nav.waitForNonExistence(timeout: 5))
+        add.tap()
+        XCTAssertNotEqual(amount.value as? String, "12.34")
+    }
+
     func testFirstInventoryAndRepeatedDraftColdLaunch() {
         let app=launch();open(app);shot(app,"V7-empty-native")
         app.buttons["net-worth-record"].tap()

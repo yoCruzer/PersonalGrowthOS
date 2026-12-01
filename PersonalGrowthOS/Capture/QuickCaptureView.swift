@@ -53,8 +53,12 @@ final class PhotoInputSession: ObservableObject {
         isLoading = false
     }
 
-    func end() {
+    func cancelCurrent() {
         if let current { cancel(current) }
+    }
+
+    func end() {
+        cancelCurrent()
         removeOwnedFiles()
     }
 
@@ -90,7 +94,7 @@ final class CaptureDraftState: ObservableObject {
         isLoadingImage = false
         switch result {
         case .success(let sources):
-            imageSources = sources
+            imageSources.append(contentsOf: sources.prefix(remainingPhotoSlots))
             errorMessage = nil
         case .failure:
             errorMessage = String(localized: "The photo could not be loaded. Your text is still here.")
@@ -98,9 +102,11 @@ final class CaptureDraftState: ObservableObject {
     }
 
     func appendCameraImage(_ source: MediaSource) {
-        guard imageSources.count < EntryRules.maximumImageCount else { return }
-        imageSources.append(source)
-        errorMessage = nil
+        finishImageLoad(with: .success([source]))
+    }
+
+    var remainingPhotoSlots: Int {
+        EntryRules.maximumImageCount - imageSources.count
     }
 
     func removeImage(at index: Int) -> MediaSource? {
@@ -144,6 +150,31 @@ final class CaptureDraftState: ObservableObject {
 enum CaptureImageLoadError: Error {
     case noData
     case unsupportedType
+}
+
+// Photo transfer and temporary-file writes can take time for large originals.
+@concurrent
+func selectedPhotoSources(_ items: [PhotosPickerItem], startingAt firstPosition: Int) async throws -> [MediaSource] {
+    var sources: [MediaSource] = []
+    do {
+        for (offset, item) in items.enumerated() {
+            try Task.checkCancellation()
+            guard let type = item.supportedContentTypes.first(where: { $0.conforms(to: .image) }),
+                  let ext = type.preferredFilenameExtension else { throw CaptureImageLoadError.unsupportedType }
+            guard let data = try await item.loadTransferable(type: Data.self) else { throw CaptureImageLoadError.noData }
+            try Task.checkCancellation()
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("PGOS-Capture-\(UUID().uuidString).\(ext)")
+            try data.write(to: url, options: .atomic)
+            sources.append(MediaSource(url: url, originalFilename: "Selected Photo \(firstPosition + offset).\(ext)",
+                                       contentType: type.preferredMIMEType ?? "image/\(ext)"))
+        }
+        try Task.checkCancellation()
+        return sources
+    } catch {
+        for source in sources { try? FileManager.default.removeItem(at: source.url) }
+        throw error
+    }
 }
 
 struct QuickCaptureView: View {
@@ -211,7 +242,7 @@ struct QuickCaptureView: View {
     var body: some View {
         let photoButtonTitle = draft.imageSources.isEmpty
             ? String(localized: "Choose Photos")
-            : String(localized: "Replace \(draft.imageSources.count) Photos")
+            : String(localized: "Add Photos")
 
         NavigationStack {
             Form {
@@ -233,7 +264,8 @@ struct QuickCaptureView: View {
                 Section("Photo") {
                     PhotosPicker(
                         selection: $selectedItems,
-                        maxSelectionCount: EntryRules.maximumImageCount,
+                        maxSelectionCount: max(1, draft.remainingPhotoSlots),
+                        selectionBehavior: .ordered,
                         matching: .images,
                         preferredItemEncoding: .current
                     ) {
@@ -243,6 +275,7 @@ struct QuickCaptureView: View {
                         )
                     }
                     .accessibilityIdentifier("capture-photo-picker")
+                    .disabled(draft.remainingPhotoSlots == 0 || draft.isLoadingImage)
 
                     Button {
                         cameraOperation = inputSession.begin()
@@ -252,11 +285,11 @@ struct QuickCaptureView: View {
                     }
                     .disabled(
                         !CameraCaptureView.isAvailable
-                            || draft.imageSources.count >= EntryRules.maximumImageCount
+                            || draft.remainingPhotoSlots == 0 || draft.isLoadingImage
                     )
 
                     if !draft.imageSources.isEmpty {
-                        ForEach(Array(draft.imageSources.enumerated()), id: \.offset) { index, source in
+                        ForEach(Array(draft.imageSources.enumerated()), id: \.element.url) { index, source in
                             LocalImagePreviewRow(
                                 source: source,
                                 position: index + 1,
@@ -270,7 +303,18 @@ struct QuickCaptureView: View {
                         }
                     }
                     if draft.isLoadingImage {
-                        ProgressView("Loading photo…")
+                        HStack {
+                            ProgressView("Loading photo…")
+                            Spacer()
+                            if cameraOperation == nil {
+                                Button("Cancel") {
+                                    inputSession.cancelCurrent()
+                                    selectedItems = []
+                                    draft.finishImageLoad(with: .success([]))
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
                     }
                 }
 
@@ -317,7 +361,6 @@ struct QuickCaptureView: View {
                         switch result {
                         case .success(let source):
                             guard inputSession.finish(operation, sources: [source], replacing: false) else { return }
-                            draft.finishImageLoad(with: .success(draft.imageSources))
                             draft.appendCameraImage(source)
                         case .failure(let error):
                             guard inputSession.finish(operation, sources: [], replacing: false) else { return }
@@ -328,7 +371,7 @@ struct QuickCaptureView: View {
                     cancellation: {
                         guard cameraOperation === operation else { return }
                         inputSession.cancel(operation)
-                        draft.finishImageLoad(with: .success(draft.imageSources))
+                        draft.finishImageLoad(with: .success([]))
                         cameraOperation = nil
                     }
                 )
@@ -352,36 +395,15 @@ struct QuickCaptureView: View {
         let operation = inputSession.begin()
         draft.beginImageLoad()
         let task = Task {
-            var newURLs: [URL] = []
             do {
-                var sources: [MediaSource] = []
-                for (index, item) in items.enumerated() {
-                    guard let data = try await item.loadTransferable(type: Data.self) else {
-                        throw CaptureImageLoadError.noData
-                    }
-                    try Task.checkCancellation()
-                    guard let type = item.supportedContentTypes.first(where: { $0.conforms(to: .image) }),
-                          let fileExtension = type.preferredFilenameExtension else {
-                        throw CaptureImageLoadError.unsupportedType
-                    }
-                    let url = FileManager.default.temporaryDirectory
-                        .appendingPathComponent("PGOS-Capture-\(UUID().uuidString).\(fileExtension)")
-                    try data.write(to: url, options: .atomic)
-                    newURLs.append(url)
-                    sources.append(MediaSource(
-                        url: url,
-                        originalFilename: "Selected Photo \(index + 1).\(fileExtension)",
-                        contentType: type.preferredMIMEType ?? "image/\(fileExtension)"
-                    ))
-                }
-                guard inputSession.finish(operation, sources: sources, replacing: true) else { return }
+                let sources = try await selectedPhotoSources(items, startingAt: draft.imageSources.count + 1)
+                guard inputSession.finish(operation, sources: sources, replacing: false) else { return }
                 draft.finishImageLoad(with: .success(sources))
+                selectedItems = []
             } catch {
-                for url in newURLs {
-                    try? FileManager.default.removeItem(at: url)
-                }
                 if inputSession.finish(operation, sources: [], replacing: false) {
                     draft.finishImageLoad(with: .failure(error))
+                    selectedItems = []
                 }
             }
         }
@@ -436,18 +458,24 @@ struct LocalImagePreviewRow: View {
     let moveDown: () -> Void
     let remove: () -> Void
 
+    @State private var thumbnail: UIImage?
+
     var body: some View {
         HStack(spacing: 12) {
-            if let image = ThumbnailStore.downsampledImage(
-                at: source.url,
-                maximumPixelSize: 160
-            ) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 64, height: 64)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .accessibilityHidden(true)
+            ZStack {
+                if let thumbnail {
+                    Image(uiImage: thumbnail)
+                        .resizable()
+                        .scaledToFill()
+                }
+            }
+            .frame(width: 64, height: 64)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .accessibilityHidden(true)
+            .task(id: source.url) {
+                let image = await Self.loadThumbnail(at: source.url)
+                guard !Task.isCancelled else { return }
+                thumbnail = image
             }
             VStack(alignment: .leading) {
                 Text("Photo \(position) of \(total)")
@@ -470,4 +498,9 @@ struct LocalImagePreviewRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Photo \(position) of \(total), \(source.originalFilename)")
     }
+    @concurrent private static func loadThumbnail(at url: URL) async -> UIImage? {
+        guard !Task.isCancelled else { return nil }
+        return ThumbnailStore.downsampledImage(at: url, maximumPixelSize: 160)
+    }
+
 }

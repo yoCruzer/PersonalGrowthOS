@@ -172,7 +172,7 @@ final class AppCompositionTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: first.url), Data("first".utf8))
         XCTAssertEqual(try Data(contentsOf: second.url), Data("second".utf8))
         let cancelled = session.begin()
-        session.cancel(cancelled)
+        session.cancelCurrent()
         XCTAssertFalse(session.finish(cancelled, sources: [], replacing: false))
         XCTAssertEqual(try Data(contentsOf: first.url), Data("first".utf8))
         session.end()
@@ -273,6 +273,26 @@ final class AppCompositionTests: XCTestCase {
         )
 
         XCTAssertEqual(container.configuration, configuration)
+    }
+
+    func testPhotoBatchesAppendInOrderAndRemovingOneReopensOneSlot() {
+        let draft = CaptureDraftState()
+        let sources = (0..<10).map { index in
+            MediaSource(url: URL(fileURLWithPath: "/synthetic/\(index).png"),
+                        originalFilename: "\(index).png", contentType: "image/png")
+        }
+        draft.appendCameraImage(sources[0])
+        draft.finishImageLoad(with: .success(Array(sources[1...4])))
+        draft.finishImageLoad(with: .success(Array(sources[5...8])))
+        XCTAssertEqual(draft.remainingPhotoSlots, 0)
+        XCTAssertEqual(draft.imageSources.map(\.url), sources.prefix(9).map(\.url))
+        draft.moveImage(from: 0, by: 1)
+        XCTAssertEqual(draft.removeImage(at: 0)?.url, sources[1].url)
+        XCTAssertEqual(draft.remainingPhotoSlots, 1)
+        draft.finishImageLoad(with: .success([sources[9]]))
+        XCTAssertEqual(draft.imageSources.map(\.url), ([sources[0]] + sources[2...9]).map(\.url))
+        draft.finishImageLoad(with: .success([]))
+        XCTAssertEqual(draft.imageSources.count, EntryRules.maximumImageCount)
     }
 
     func testCaptureFailurePreservesTextAndExistingSelection() {
@@ -476,16 +496,22 @@ extension AppCompositionTests {
             XCTAssertTrue(probe)
             XCTAssertTrue(actual.isEmpty,"Identified Investment operation writes must not re-fetch Weight or Sleep")
         }
+        GrowthCountReadProbe.reads = []
+        let journal = ModelContext(c)
+        journal.insert(Entry(body: "Unrelated journal change", createdAt: now))
+        try journal.save()
+        await settle()
+        XCTAssertTrue(GrowthCountReadProbe.reads.isEmpty)
         let weightService=WeightRecordService(context:context)
         let record=try weightService.create(weightKilograms:72.345,recordedAt:calendar.date(byAdding:.day,value:-10010,to:now)!)
         await settle();XCTAssertEqual(GrowthCountReadProbe.last?.weightDays,10001)
         try weightService.delete(record);await settle();XCTAssertEqual(GrowthCountReadProbe.last?.weightDays,10000)
         _ = try service.createActivity(name:"Metadata refresh")
         await settle();XCTAssertEqual(GrowthCountReadProbe.last?.activities,2)
-        XCTAssertTrue(GrowthEntryCounts.needsRefresh(Notification(name:ModelContext.didSave)))
-        XCTAssertTrue(GrowthEntryCounts.needsRefresh(Notification(name:ModelContext.didSave,userInfo:[ModelContext.NotificationKey.invalidatedAllIdentifiers:true])))
+        XCTAssertNil(GrowthEntryCounts.changedEntities(Notification(name:ModelContext.didSave)))
+        XCTAssertNil(GrowthEntryCounts.changedEntities(Notification(name:ModelContext.didSave,userInfo:[ModelContext.NotificationKey.invalidatedAllIdentifiers:true])))
         let op=try XCTUnwrap(ModelContext(c).fetch(FetchDescriptor<InvestmentOperation>()).first)
-        XCTAssertTrue(GrowthEntryCounts.needsRefresh(Notification(name:ModelContext.didSave,userInfo:[ModelContext.NotificationKey.invalidatedAllIdentifiers:[record.persistentModelID],ModelContext.NotificationKey.updatedIdentifiers:[op.persistentModelID]])))
+        XCTAssertNil(GrowthEntryCounts.changedEntities(Notification(name:ModelContext.didSave,userInfo:[ModelContext.NotificationKey.invalidatedAllIdentifiers:[record.persistentModelID],ModelContext.NotificationKey.updatedIdentifiers:[op.persistentModelID]])))
     }
 }
 

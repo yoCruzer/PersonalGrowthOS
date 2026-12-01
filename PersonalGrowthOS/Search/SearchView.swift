@@ -11,13 +11,18 @@ struct GlobalSearchView: View {
     @State private var results = LocalSearchResults()
     @State private var session = LocalSearchSession()
     @State private var revision = 0
-    @State private var displayedQuery: String?
+    @State private var displayedRequest: Request?
+    @State private var matches = LocalSearchMatches()
+    @State private var entryOffset = 0
+    private let pageSize = 30
+    private var hasMoreEntries: Bool { entryOffset < matches.entryCount }
     private struct Request: Equatable {
         let query: String
         let revision: Int
     }
     private var request: Request { Request(query: query, revision: revision) }
-    @State private var errorMessage: String?
+    @State private var searchFailed = false
+    @State private var pageFailed = false
 
     var body: some View {
         NavigationStack {
@@ -49,10 +54,11 @@ struct GlobalSearchView: View {
                     }
                 }
         }
-        .alert("Search Unavailable", isPresented: searchErrorIsPresented) {
-            Button("OK", role: .cancel) {}
+        .alert("Search Unavailable", isPresented: $pageFailed) {
+            Button("Retry", action: loadMoreEntries)
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text(errorMessage ?? String(localized: "Please try again."))
+            Text("Your local data could not be searched.")
         }
     }
 
@@ -64,15 +70,25 @@ struct GlobalSearchView: View {
                 systemImage: "magnifyingglass",
                 description: Text("Find entries, follow-ups, reviews, todos, tags, habits, goals, flags and important days on this device.")
             )
-        } else if displayedQuery != query {
+        } else if displayedRequest?.query != query {
             ProgressView().accessibilityLabel("Search")
-        } else if results.entries.isEmpty && results.tags.isEmpty
+        } else if searchFailed {
+            ContentUnavailableView {
+                Label("Search Unavailable", systemImage: "magnifyingglass")
+            } description: {
+                Text("Your local data could not be searched.")
+            } actions: {
+                Button("Retry") { revision += 1 }
+            }
+        } else if !hasMoreEntries && results.entries.isEmpty && results.tags.isEmpty
             && results.habits.isEmpty && results.goals.isEmpty
             && results.weeklyReviews.isEmpty && results.todos.isEmpty && results.importantDays.isEmpty {
             ContentUnavailableView.search(text: query)
         } else {
             SearchResultsList(
                 results: results,
+                hasMoreEntries: hasMoreEntries,
+                loadMoreEntries: loadMoreEntries,
                 mediaStore: mediaStore,
                 thumbnailStore: thumbnailStore
             )
@@ -82,8 +98,10 @@ struct GlobalSearchView: View {
     @MainActor private func search(_ input: Request) async {
         guard !TextSearchNormalizer.normalize(input.query).isEmpty else {
             results = LocalSearchResults()
-            displayedQuery = nil
-            errorMessage = nil
+            displayedRequest = nil
+            matches = LocalSearchMatches()
+            entryOffset = 0
+            searchFailed = false
             return
         }
         do {
@@ -91,29 +109,41 @@ struct GlobalSearchView: View {
             let hits = try await session.search(input.query, container: modelContext.container, revision: input.revision)
             try Task.checkCancellation()
             guard input == request else { return }
-            results = try hits.resolve(in: modelContext)
-            displayedQuery = input.query
-            errorMessage = nil
+            let limit = displayedRequest?.query == input.query ? max(pageSize, entryOffset) : pageSize
+            results = try hits.resolve(in: modelContext, entryLimit: limit)
+            matches = hits
+            entryOffset = min(limit, hits.entryCount)
+            displayedRequest = input
+            searchFailed = false
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled, input == request else { return }
             results = LocalSearchResults()
-            displayedQuery = input.query
-            errorMessage = String(localized: "Your local data could not be searched.")
+            displayedRequest = input
+            matches = LocalSearchMatches()
+            entryOffset = 0
+            searchFailed = true
         }
     }
 
-    private var searchErrorIsPresented: Binding<Bool> {
-        Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )
+    private func loadMoreEntries() {
+        guard displayedRequest == request, hasMoreEntries else { return }
+        let end = min(matches.entryCount, entryOffset + pageSize)
+        do {
+            results.entries += try matches.entries(in: modelContext, range: entryOffset..<end)
+            entryOffset = end
+        } catch {
+            pageFailed = true
+        }
     }
+
 }
 
 private struct SearchResultsList: View {
     let results: LocalSearchResults
+    let hasMoreEntries: Bool
+    let loadMoreEntries: () -> Void
     let mediaStore: MediaStore
     let thumbnailStore: ThumbnailStore
 
@@ -134,7 +164,7 @@ private struct SearchResultsList: View {
                 }
             }
 
-            if !results.entries.isEmpty {
+            if !results.entries.isEmpty || hasMoreEntries {
                 Section("Entries") {
                     ForEach(results.entries) { entry in
                         NavigationLink {
@@ -154,6 +184,10 @@ private struct SearchResultsList: View {
                                 }
                             }
                         }
+                    }
+                    if hasMoreEntries {
+                        Button("Load more", action: loadMoreEntries)
+                            .accessibilityIdentifier("search-more-entries")
                     }
                 }
             }
@@ -220,5 +254,7 @@ private struct SearchResultsList: View {
                 }
             }
         }
+        .accessibilityIdentifier("search-results-list")
+        .scrollDismissesKeyboard(.immediately)
     }
 }

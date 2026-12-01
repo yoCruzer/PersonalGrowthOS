@@ -102,9 +102,23 @@ enum ImportantDayDateEngine {
     private static var shanghai: Calendar {
         var c = Calendar(identifier: .gregorian); c.timeZone = lunarTimeZone; return c
     }
+    private typealias LunarMonth = (month: Int, leap: Bool, start: Date, count: Int)
+    private final class LunarYear {
+        let months: [LunarMonth]
+        init(_ months: [LunarMonth]) { self.months = months }
+    }
+    // A year's month boundaries depend only on the fixed Shanghai calendar, never on user records.
+    private static let lunarYears: NSCache<NSNumber, LunarYear> = {
+        let cache = NSCache<NSNumber, LunarYear>()
+        cache.countLimit = 32
+        return cache
+    }()
+
     /// Locate the actual Chinese new year, then traverse months; no cyclical-year arithmetic.
-    private static func lunarMonths(year: Int) throws -> [(month: Int, leap: Bool, start: Date, count: Int)] {
+    private static func lunarMonths(year: Int) throws -> [LunarMonth] {
         guard years.contains(year) else { throw ImportantDayDateError.unsupportedRange }
+        let key = NSNumber(value: year)
+        if let cached = lunarYears.object(forKey: key) { return cached.months }
         let g = shanghai, c = chinese
         var date = g.date(from: DateComponents(year: year, month: 1, day: 1, hour: 12))!
         var start: Date?
@@ -122,6 +136,7 @@ enum ImportantDayDateEngine {
                   let end = c.date(byAdding: .day, value: range.count, to: cursor) else { throw ImportantDayDateError.invalidDate }
             result.append((p.month!, p.isLeapMonth == true, cursor, range.count)); cursor = end
         }
+        lunarYears.setObject(LunarYear(result), forKey: key)
         return result
     }
     static func original(_ rule: ImportantDayDateRule, in year: Int) throws -> ImportantCivilDay? {
