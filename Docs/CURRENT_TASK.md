@@ -1,3 +1,17 @@
+# 随心log Build 26 日常使用修复 · 2026-12-15
+
+本批基线 `da121fcb2`，目标为上轮五项复现问题及成长页排序、输入纠错、编辑保护与同步并发警告。仅本地合成数据。macOS 27.0.1、Xcode 27.2 (27B52)、iOS 27.0 模拟器。日志和 xcresult 在 `/private/tmp/pgos1215/`，各日志开头有完整命令、设备 ID 与筛选器。
+
+- iPhone 13 mini 的 `focused` 26 项单元及 2 项 UI 都通过。首轮 `unit` 760 项通过，新增照片测试在 SwiftData 查询时崩溃。修正合成测试容器生命周期，定向复测及 iPhone 16 的 `final-unit` 完整 761/761 通过，0 失败、跳过和运行警告，含独立 32 MB HFS+ 低空间卷、同步、迁移、备份恢复和诊断包隐私验证。测试卷已卸载。
+- `small` 两项单元及五项 UI 通过。金额提示在键盘显示时未出现，保留原失败。随后调整金额输入重复回写和校验焦点，单独复验净资产和相关 UI。
+- 金额焦点调整后，`compact2` 在 iPhone 13 mini 通过 4/4 UI，`regular` 在 iPhone 16 通过净资产单元 17/17 和 UI 6/6，`large` 在 13 mini 通过中文超大字号 1/1。三包零跳过、零运行警告。各轮去重 13 个 UI 场景均有通过记录，涵盖文字恢复与放弃、语音取消和保存、目标与习惯编辑、体重、待办拒绝授权、排序重启和重置、盘点排除与失败重试、后台金额隐藏。实看两种尺寸的深色排序和键盘金额错误截图、小屏草稿恢复截图。摄影输入用合成 PNG 校验字节、移除、重排、失败回滚与保存中断恢复。
+- 完整单元命令为 `xcodebuild test -scheme PersonalGrowthOS -destination 'platform=iOS Simulator,id=5F4580F9-AB78-49BF-97D3-46B29F061C7F' -derivedDataPath /private/tmp/pgos1215/dd -parallel-testing-enabled NO -collect-test-diagnostics never -resultBundlePath /private/tmp/pgos1215/final-unit.xcresult -only-testing:PersonalGrowthOSTests`。最后一次界面焦点微调后仅重跑相关单元和交互。
+- `xcodebuild build -project PersonalGrowthOS.xcodeproj -scheme PersonalGrowthOS -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /private/tmp/pgos1215/release-dd CODE_SIGNING_ALLOWED=NO` 最终通过。同步模块及相关测试未再报原有 Swift 并发警告。
+- NOT_RUN 为完整 UI 套件、远端 CI、iOS 17、真机相机/语音/权限弹窗和通知送达、真实 iCloud 多设备、私人数据升级、签名与分发。下一步为独立复核及设备验证。未改发行编号、未推送或发布。
+
+---
+
+
 # 随心log 日常记录与成长体验 — 2026-12-02
 
 本批以已在内部组测试的 1.0.1（25）为基线，交付顺序为本机自测、公开候选分支、独立 iOS CI、同一提交归档并分发到原内部 TestFlight 组。

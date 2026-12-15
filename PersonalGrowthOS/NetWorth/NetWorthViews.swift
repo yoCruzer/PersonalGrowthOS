@@ -266,8 +266,19 @@ struct NetWorthEditorView: View {
         case note
     }
     @FocusState private var focused: Field?
+    @State private var invalidAmount: UUID?
     init(initial: NetWorthSnapshotValue) { self.initial = initial; _draft = State(initialValue: initial) }
     var body: some View {
+        ScrollViewReader { proxy in
+            inventoryForm.onChange(of: invalidAmount) { _, id in
+                if let id {
+                    proxy.scrollTo(id, anchor: .center)
+                    focused = .amount(id)
+                }
+            }
+        }
+    }
+    private var inventoryForm: some View {
         Form {
             Section {
                 Text(draft.day).font(.headline)
@@ -277,7 +288,9 @@ struct NetWorthEditorView: View {
             if let error { Section { Text(error).foregroundStyle(.secondary).accessibilityIdentifier("net-worth-error"); Button("Retry saving draft") { persist() } } }
             ForEach(NetWorthSide.allCases, id: \.self) { side in
                 Section(side.title) {
-                    ForEach(draft.items.indices.filter { draft.items[$0].side == side }, id: \.self) { index in row(index) }
+                    ForEach(draft.items.indices.filter { draft.items[$0].side == side }, id: \.self) { index in
+                        row(index).id(draft.items[index].id)
+                    }
                     Toggle(side == .asset ? "Asset scope confirmed" : "Liability scope confirmed", isOn: scopeBinding(side))
                 }
             }
@@ -298,7 +311,7 @@ struct NetWorthEditorView: View {
         .navigationTitle("Inventory · CNY").navigationBarTitleDisplayMode(.inline).interactiveDismissDisabled()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Continue later") { if persist() { dismiss() } } }
-            ToolbarItem(placement: .confirmationAction) { Button("Save") { focused = nil; save() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
             if focused != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { focused = nil } label: {
@@ -329,15 +342,36 @@ struct NetWorthEditorView: View {
             if let cents = row.cents, let day = row.amountDay {
                 Text(String(localized: "Previous amount") + " " + NetWorthMoney.display(cents) + " · " + day).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
             }
-            Toggle("Include in this snapshot", isOn: Binding(get: { draft.items[index].included }, set: { draft.items[index].included = $0; persist() }))
+            Toggle("Include in this snapshot", isOn: Binding(get: { draft.items[index].included }, set: { included in
+                if !included, let text = draft.items[index].inputText, text.count > 100 {
+                    // This input exceeds the draft format limit. Keep it visible for correction.
+                    invalidAmount = row.id
+                    focused = .amount(row.id)
+                    return
+                }
+                draft.items[index].included = included
+                if invalidAmount == row.id { invalidAmount = nil }
+                persist()
+            }))
             if row.included {
-                TextField("New amount · blank means unknown", text: Binding(get: { draft.items[index].inputText ?? "" }, set: { draft.items[index].inputText = $0; persist() }))
+                TextField("New amount · blank means unknown", text: Binding(get: { draft.items[index].inputText ?? "" }, set: { input in
+                    guard input != (draft.items[index].inputText ?? "") else { return }
+                    draft.items[index].inputText = input
+                    if invalidAmount == row.id { invalidAmount = nil }
+                    persist()
+                }))
                     .keyboardType(.decimalPad).focused($focused, equals: .amount(row.id)).monospacedDigit().accessibilityIdentifier("net-worth-amount-\(index)")
+                if invalidAmount == row.id {
+                    Text((row.inputText?.count ?? 0) > 100
+                         ? String(localized: "Use no more than 100 characters for this amount.")
+                         : String(localized: "Enter a nonnegative amount with up to two decimal places, or leave it blank."))
+                        .foregroundStyle(.red).accessibilityIdentifier("net-worth-invalid-amount")
+                }
                 Text(row.pending ? String(localized: "Awaiting confirmation") : row.state.title).font(.caption).foregroundStyle(.secondary)
                 HStack {
-                    Button("Use previous") { draft.items[index].inputText = nil; draft.items[index].pending = false; draft.items[index].state = row.cents == nil ? .unknown : .carriedForward; persist() }.disabled(row.cents == nil)
+                    Button("Use previous") { if invalidAmount == row.id { invalidAmount = nil }; draft.items[index].inputText = nil; draft.items[index].pending = false; draft.items[index].state = row.cents == nil ? .unknown : .carriedForward; persist() }.disabled(row.cents == nil)
                     Spacer()
-                    Button("Unknown") { draft.items[index].cents = nil; draft.items[index].amountDay = nil; draft.items[index].state = .unknown; draft.items[index].pending = false; draft.items[index].inputText = nil; persist() }
+                    Button("Unknown") { if invalidAmount == row.id { invalidAmount = nil }; draft.items[index].cents = nil; draft.items[index].amountDay = nil; draft.items[index].state = .unknown; draft.items[index].pending = false; draft.items[index].inputText = nil; persist() }
                 }.buttonStyle(.borderless)
                 Toggle("Estimated", isOn: Binding(get: { draft.items[index].state == .estimated }, set: { draft.items[index].state = $0 ? .estimated : (row.cents == nil ? .unknown : .entered); if draft.items[index].inputText == nil { draft.items[index].inputText = row.cents.map(NetWorthMoney.decimal) ?? "" }; persist() }))
             }
@@ -348,6 +382,20 @@ struct NetWorthEditorView: View {
         catch { self.error = error.localizedDescription; return false }
     }
     private func save() {
+        for row in draft.items where row.included {
+            guard let input = row.inputText else { continue }
+            do {
+                guard input.count <= 100 else { throw NetWorthFailure.invalid }
+                _ = try NetWorthMoney.parse(input)
+            }
+            catch {
+                invalidAmount = row.id
+                focused = .amount(row.id)
+                return
+            }
+        }
+        invalidAmount = nil
+        focused = nil
         guard persist() else { return }
         do {
 #if DEBUG

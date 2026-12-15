@@ -274,6 +274,15 @@ private struct GoalEditorView: View {
         _kind = State(initialValue: goal.kind)
     }
 
+    private struct Input: Equatable {
+        var title: String
+        var kind: GoalKind
+    }
+    private var input: Input { Input(title: title, kind: kind) }
+    @State private var originalInput: Input?
+    @State private var confirmsDiscard = false
+    private var hasEdits: Bool { originalInput.map { $0 != input } ?? false }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -298,7 +307,7 @@ private struct GoalEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if hasEdits { confirmsDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
@@ -306,6 +315,12 @@ private struct GoalEditorView: View {
                         .accessibilityIdentifier("goal-editor-save")
                 }
             }
+        }
+        .onAppear { if originalInput == nil { originalInput = input } }
+        .interactiveDismissDisabled(hasEdits)
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
     }
 

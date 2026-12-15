@@ -1020,3 +1020,61 @@ final class VoiceCaptureSessionTests: XCTestCase {
         func cancel() { cancelCount += 1 }
     }
 }
+
+extension AppCompositionTests {
+    func testRecordDraftPhotoOrderFailureAndCommitRecovery() throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        let container = try PersistenceContainerFactory.makeInMemory()
+        defer { withExtendedLifetime(container) {} }
+        let context = container.mainContext
+        let local = RecordDraftStore(root: root)
+        let sources = try [UIColor.red, UIColor.blue].enumerated().map { index, color in
+            let url = root.appendingPathComponent("source-\(index).png")
+            let bytes = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).pngData { graphics in
+                color.setFill()
+                graphics.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            }
+            try bytes.write(to: url)
+            return MediaSource(url: url, originalFilename: url.lastPathComponent, contentType: "image/png")
+        }
+        let originals = try sources.map { try Data(contentsOf: $0.url) }
+        try local.write(text: "", images: sources)
+        try local.write(text: "Typed\nConfirmed voice", images: sources.reversed())
+        for source in sources { try files.removeItem(at: source.url) }
+        let cold = RecordDraftStore(root: root)
+        let value = try XCTUnwrap(cold.restore(in: context))
+        XCTAssertEqual(value.body, "Typed\nConfirmed voice")
+        XCTAssertEqual(try value.images.map { try Data(contentsOf: $0.url) }, Array(originals.reversed()))
+        XCTAssertTrue(value.images.allSatisfy { cold.owns($0.url) })
+        XCTAssertThrowsError(try cold.write(text: "failed", images: sources))
+        XCTAssertEqual(try cold.restore(in: context)?.body, value.body)
+        try cold.write(text: "updated", images: [value.images[1]])
+        XCTAssertFalse(files.fileExists(atPath: value.images[0].url.path))
+        let saved = try EntryCreationService(persistence: ModelContextEntryPersistence(context: context),
+                                             mediaStore: MediaStore(rootURL: root))
+            .create(try XCTUnwrap(cold.restore(in: context)), id: cold.entryID)
+        XCTAssertEqual(saved.id, local.entryID)
+        XCTAssertNil(try RecordDraftStore(root: root).restore(in: context))
+        XCTAssertFalse(files.fileExists(atPath: value.images[1].url.path))
+        let path = try XCTUnwrap(saved.images.first?.relativePath)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(path)), originals[0])
+    }
+
+    func testRecordDraftDiscardAndGrowthOrderRecovery() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let local = RecordDraftStore(root: root)
+        try local.write(text: "private", images: [])
+        try local.clear()
+        let container = try PersistenceContainerFactory.makeInMemory()
+        XCTAssertNil(try RecordDraftStore(root: root).restore(in: container.mainContext))
+        let order = GrowthModule.order("goals,missing,goals,days")
+        XCTAssertEqual(Array(order.prefix(2)), [.goals, .days])
+        XCTAssertEqual(order.count, GrowthModule.allCases.count)
+        XCTAssertEqual(Set(order), Set(GrowthModule.allCases))
+        XCTAssertEqual(GrowthModule.order(""), GrowthModule.allCases)
+    }
+}

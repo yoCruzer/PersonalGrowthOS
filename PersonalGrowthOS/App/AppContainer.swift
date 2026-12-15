@@ -420,7 +420,12 @@ struct StartupRetainedData: Sendable {
                 let path = url.standardizedFileURL.resolvingSymlinksInPath().path
                 guard path.hasPrefix(rootPrefix) else { throw ZIPArchiveError.unsafePath }
                 let relative = String(path.dropFirst(rootPrefix.count))
-                if excludingInfrastructure && (["Store", "Recovery"].contains(relative) || relative.hasPrefix("Store/") || relative.hasPrefix("Recovery/")) { enumerator.skipDescendants(); continue }
+                if excludingInfrastructure,
+                   let first = relative.split(separator: "/").first,
+                   ["Store", "Recovery", "LocalRecordDraft"].contains(String(first)) {
+                    enumerator.skipDescendants()
+                    continue
+                }
                 if attributes.isRegularFile == true { sources.append(ZIPSource(path: prefix + relative, fileURL: url)) }
             }
         }

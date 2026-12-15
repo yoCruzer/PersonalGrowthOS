@@ -2,6 +2,11 @@ import Foundation
 import SwiftData
 
 struct ImportantDayPreferences: Codable, Equatable, Sendable {
+    func requestsAuthorization(comparedTo original: Self) -> Bool {
+        !reminderOffsets.isEmpty && (reminderMinutes != original.reminderMinutes ||
+            !Set(reminderOffsets).isSubset(of: original.reminderOffsets))
+    }
+
     var today: ImportantDayTodayPolicy = .automatic
     var favoriteOrder: Int?
     var reminderOffsets: [Int] = []

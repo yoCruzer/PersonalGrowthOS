@@ -12,7 +12,7 @@ extension Notification.Name { static let productSyncLocalCommit = Notification.N
 
 /// One coordinator per open store. It owns no CloudKit object until explicit opt-in.
 @MainActor final class SyncProductCoordinator: ObservableObject, SyncCloudPersistence {
-    static let containerID = "iCloud.com.yocruzer.PersonalGrowthOS"
+    nonisolated static let containerID = "iCloud.com.yocruzer.PersonalGrowthOS"
     // CloudKit private databases already isolate accounts. A stable default workspace identity
     // lets a second installation join without an extra mutable root record/schema type.
     static let defaultDatasetID = UUID(uuidString: "EAB541A0-45A1-43E4-9009-4E6F316EA001")!

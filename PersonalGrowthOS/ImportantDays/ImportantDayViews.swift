@@ -564,7 +564,7 @@ struct ImportantDayEditorView: View {
                 photo = MediaSource(url: try mediaStore.fileURL(for: image.relativePath), originalFilename: image.originalFilename, contentType: image.contentType)
             }
             _ = try ImportantDayService(context: context, mediaStore: mediaStore).save(draft, id: submissionID, sourceEntryID: sourceEntry?.id, coverSource: photo, removeCover: removeCover)
-            let ask = !draft.preferences.reminderOffsets.isEmpty
+            let ask = draft.preferences.requestsAuthorization(comparedTo: initialDraft.preferences)
             if day == nil { UserDefaults.standard.set(true, forKey: "ImportantDayHasSavedDay") }
             reminders.savedImportantDayID = ask ? submissionID : nil
             photoSession.end()

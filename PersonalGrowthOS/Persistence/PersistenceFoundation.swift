@@ -521,7 +521,7 @@ final class EntryCreationService {
         self.now = now
     }
 
-    func create(_ draft: EntryCreationDraft) throws -> Entry {
+    func create(_ draft: EntryCreationDraft, id: UUID = UUID()) throws -> Entry {
         try EntryRules.validateContent(body: draft.body, imageCount: draft.images.count)
 
         var storedFiles: [StoredMediaFile] = []
@@ -548,6 +548,7 @@ final class EntryCreationService {
                 )
             }
             let entry = Entry(
+                id: id,
                 title: draft.title,
                 body: draft.body,
                 createdAt: timestamp,

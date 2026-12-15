@@ -305,3 +305,27 @@ import CryptoKit
         XCTAssertEqual(try service(reopened).read().items,[preserved]);XCTAssertTrue(try service(reopened).read().snapshots.isEmpty)
     }
 }
+
+extension NetWorthTests {
+    func testAuditExcludeUnfinished() throws {
+        let (c,root) = try store()
+        defer {try? FileManager.default.removeItem(at:root)}
+        let s=service(c)
+        _ = try seeded(s)
+        var draft = try s.begin(day:"2026-10-01")
+        draft.items[0].inputText = "12."
+        draft = try s.saveDraft(draft)
+        XCTAssertThrowsError(try s.confirm(draft))
+        draft.items[0].included = false
+        draft.carryRemaining()
+        draft.assetsConfirmed=true
+        draft.liabilitiesConfirmed=true
+        draft = try s.saveDraft(draft)
+        XCTAssertNotNil(try draft.totals().net)
+        let confirmed = try s.confirm(draft)
+        XCTAssertFalse(confirmed.items[0].included)
+        XCTAssertNil(confirmed.items[0].inputText)
+        XCTAssertEqual(try confirmed.totals().net, try draft.totals().net)
+        XCTAssertNil(try s.read().draft)
+    }
+}

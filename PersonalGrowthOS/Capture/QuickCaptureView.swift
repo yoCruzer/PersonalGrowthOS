@@ -177,7 +177,110 @@ func selectedPhotoSources(_ items: [PhotosPickerItem], startingAt firstPosition:
     }
 }
 
+// Private to the Record tab. Only the manifest is replaced while typing.
+// Publish it after all new photos exist, then release photos it no longer names.
+@MainActor
+final class RecordDraftStore {
+    private struct Photo: Codable {
+        let id: UUID
+        let filename: String
+        let type: String
+    }
+    private struct Manifest: Codable {
+        let entryID: UUID
+        let text: String
+        let photos: [Photo]
+    }
+
+    private let directory: URL
+    private let files = FileManager.default
+    private var manifest: URL { directory.appendingPathComponent("draft.json") }
+    private var ids: [URL: UUID] = [:]
+    private var prepared = false
+    private(set) var entryID = UUID()
+
+    init(root: URL) {
+        directory = root.appendingPathComponent("LocalRecordDraft", isDirectory: true)
+    }
+
+    private func file(_ id: UUID) -> URL { directory.appendingPathComponent(id.uuidString) }
+
+    func restore(in context: ModelContext) throws -> EntryCreationDraft? {
+        guard files.fileExists(atPath: manifest.path) else { return nil }
+        let saved = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: manifest))
+        let id = saved.entryID
+        // An interruption between committing the Entry and deleting the draft is safe.
+        if try context.fetchCount(FetchDescriptor<Entry>(predicate: #Predicate { $0.id == id })) > 0 {
+            try clear()
+            return nil
+        }
+        guard saved.photos.count <= EntryRules.maximumImageCount,
+              Set(saved.photos.map(\.id)).count == saved.photos.count else { throw CocoaError(.fileReadCorruptFile) }
+        let images = try saved.photos.map { photo in
+            let url = file(photo.id)
+            let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard info.isRegularFile == true, info.isSymbolicLink != true else { throw CocoaError(.fileReadCorruptFile) }
+            return MediaSource(url: url, originalFilename: photo.filename, contentType: photo.type)
+        }
+        entryID = id
+        ids = Dictionary(uniqueKeysWithValues: saved.photos.map { (file($0.id), $0.id) })
+        return EntryCreationDraft(body: saved.text, images: images)
+    }
+
+    func write(text: String, images: [MediaSource]) throws {
+        if text.isEmpty && images.isEmpty { try clear(); return }
+        guard images.count <= EntryRules.maximumImageCount, Set(images.map(\.url)).count == images.count
+        else { throw CocoaError(.fileWriteInvalidFileName) }
+        if !prepared {
+            var folder = directory
+            try files.createDirectory(at: folder, withIntermediateDirectories: true,
+                                      attributes: [.protectionKey: FileProtectionType.complete])
+            var options = URLResourceValues()
+            options.isExcludedFromBackup = true
+            try folder.setResourceValues(options)
+            prepared = true
+        }
+        var next: [URL: UUID] = [:]
+        var added: [URL] = []
+        do {
+            let photos = try images.map { source in
+                let id = ids[source.url] ?? UUID()
+                let target = file(id)
+                if ids[source.url] == nil {
+                    try files.copyItem(at: source.url, to: target)
+                    added.append(target)
+                    try files.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: target.path)
+                }
+                next[source.url] = id
+                return Photo(id: id, filename: source.originalFilename, type: source.contentType)
+            }
+            let value = Manifest(entryID: entryID, text: text, photos: photos)
+            try JSONEncoder().encode(value).write(to: manifest, options: [.atomic, .completeFileProtection])
+        } catch {
+            for url in added { try? files.removeItem(at: url) }
+            throw error
+        }
+        for id in Set(ids.values).subtracting(next.values) { try? files.removeItem(at: file(id)) }
+        ids = next
+    }
+
+    func owns(_ url: URL) -> Bool { url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL }
+
+    func clear() throws {
+        if files.fileExists(atPath: directory.path) { try files.removeItem(at: directory) }
+        ids = [:]
+        prepared = false
+        entryID = UUID()
+    }
+}
+
 struct QuickCaptureView: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var store: RecordDraftStore?
+    @State private var restoreFailed = false
+    @State private var writeFailed = false
+    @State private var pendingWrite: Task<Void, Never>?
+
     let mediaStore: MediaStore
     let navigationTitle: String
     let saveDraft: ((EntryCreationDraft) throws -> Entry)?
@@ -246,12 +349,21 @@ struct QuickCaptureView: View {
 
         NavigationStack {
             Form {
+                if restoreFailed || writeFailed {
+                    Section {
+                        Text(restoreFailed ? String(localized: "Could not reopen your local draft.") :
+                             String(localized: "Draft changes could not be saved on this device."))
+                            .foregroundStyle(.red)
+                        Button("Retry") { if restoreFailed { restore() } else { persist() } }
+                    }
+                }
                 Section("What do you want to remember?") {
                     TextEditor(text: $draft.body)
                         .frame(minHeight: 140)
                         .accessibilityLabel("What do you want to remember?")
                         .accessibilityIdentifier("capture-body")
-                    if let voiceCapture {
+                        .disabled(restoreFailed)
+                    if let voiceCapture, !restoreFailed {
                         Button {
                             voiceCapture.wrappedValue = true
                         } label: {
@@ -318,6 +430,8 @@ struct QuickCaptureView: View {
                     }
                 }
 
+                .disabled(restoreFailed)
+
                 if let errorMessage = draft.errorMessage {
                     Section {
                         Text(errorMessage)
@@ -330,6 +444,13 @@ struct QuickCaptureView: View {
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if !showsCancel && (hasPendingInput || restoreFailed || writeFailed) {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .destructive) { confirmsDiscard = true } label: {
+                            Label("Discard draft", systemImage: "trash")
+                        }.accessibilityIdentifier("record-discard")
+                    }
+                }
                 if showsCancel {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") {
@@ -353,7 +474,11 @@ struct QuickCaptureView: View {
                 load(items)
             }
             .sheet(isPresented: voiceCapture ?? .constant(false)) {
-                VoiceCaptureView { draft.appendVoiceTranscript($0) }
+                if restoreFailed {
+                    Text("Could not reopen your local draft.")
+                } else {
+                    VoiceCaptureView { draft.appendVoiceTranscript($0); persist() }
+                }
             }
             .sheet(item: $cameraOperation) { operation in
                 CameraCaptureView(
@@ -378,7 +503,21 @@ struct QuickCaptureView: View {
                 .interactiveDismissDisabled()
                 .ignoresSafeArea()
             }
+            .onAppear { if !showsCancel && store == nil { restore() } }
+            .onChange(of: draft.body) { _, _ in
+                guard store != nil, !restoreFailed else { return }
+                pendingWrite?.cancel()
+                pendingWrite = Task {
+                    do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                    persist()
+                }
+            }
+            .onChange(of: draft.imageSources.map(\.url)) { _, _ in persist() }
+            .onChange(of: phase) { _, state in
+                if state != .active && pendingWrite != nil { persist() }
+            }
             .onDisappear {
+                if pendingWrite != nil { persist() }
                 if cleansUpOnDisappear {
                     inputSession.end()
                 }
@@ -386,9 +525,47 @@ struct QuickCaptureView: View {
         }
         .interactiveDismissDisabled(showsCancel && (hasPendingInput || isSaving))
         .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
-            Button("Discard", role: .destructive) { inputSession.end(); dismiss() }
+            Button("Discard", role: .destructive) {
+                if showsCancel { inputSession.end(); dismiss() }
+                else {
+                    do { try store?.clear() } catch { writeFailed = true; return }
+                    restoreFailed = false
+                    reset()
+                }
+            }
             Button("Keep Editing", role: .cancel) {}
         }
+    }
+
+    private func restore() {
+        let local = RecordDraftStore(root: mediaStore.rootURL)
+        store = local
+        do {
+            if let value = try local.restore(in: modelContext) {
+                draft.body = value.body ?? ""
+                draft.finishImageLoad(with: .success(value.images))
+            }
+            restoreFailed = false
+        } catch { restoreFailed = true }
+    }
+
+    private func persist() {
+        pendingWrite?.cancel()
+        pendingWrite = nil
+        guard let store, !restoreFailed else { return }
+        do {
+            try store.write(text: draft.body, images: draft.imageSources)
+            writeFailed = false
+        } catch { writeFailed = true }
+    }
+
+    private func reset() {
+        pendingWrite?.cancel()
+        pendingWrite = nil
+        inputSession.end()
+        draft.reset()
+        selectedItems = []
+        writeFailed = false
     }
 
     private func load(_ items: [PhotosPickerItem]) {
@@ -425,11 +602,11 @@ struct QuickCaptureView: View {
                     persistence: ModelContextEntryPersistence(context: modelContext),
                     mediaStore: mediaStore
                 )
-                entry = try service.create(entryDraft)
+                entry = try service.create(entryDraft, id: store?.entryID ?? UUID())
             }
-            inputSession.end()
-            draft.reset()
-            selectedItems = []
+            reset()
+            do { try store?.clear() }
+            catch { restoreFailed = true }
             isSaving = false
             didSave(entry)
         } catch {
@@ -439,7 +616,7 @@ struct QuickCaptureView: View {
     }
 
     private func removeImage(at index: Int) {
-        guard let source = draft.removeImage(at: index) else { return }
+        guard let source = draft.removeImage(at: index), store?.owns(source.url) != true else { return }
         do {
             try FileManager.default.removeItem(at: source.url)
         } catch {

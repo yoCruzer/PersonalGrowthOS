@@ -340,6 +340,15 @@ struct WeightEditorView: View {
         _recordedAt = State(initialValue: record?.recordedAt ?? Date())
     }
 
+    private struct Input: Equatable {
+        var text: String
+        var date: Date
+    }
+    private var input: Input { Input(text: weightText, date: recordedAt) }
+    @State private var originalInput: Input?
+    @State private var confirmsDiscard = false
+    private var hasEdits: Bool { originalInput.map { $0 != input } ?? false }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -374,7 +383,7 @@ struct WeightEditorView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if hasEdits { confirmsDiscard = true } else { dismiss() } }
                 }
                 ToolbarItemGroup(placement: .confirmationAction) {
                     if isWeightFocused {
@@ -394,6 +403,12 @@ struct WeightEditorView: View {
             } message: {
                 Text(errorMessage ?? "")
             }
+        }
+        .onAppear { if originalInput == nil { originalInput = input } }
+        .interactiveDismissDisabled(hasEdits)
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
     }
 
@@ -418,6 +433,8 @@ struct WeightEditorView: View {
             dismiss()
         } catch let conflict as SyncEditorConflict {
             errorMessage = conflict.localizedDescription
+        } catch WeightValidationError.ambiguousSeparator {
+            errorMessage = String(localized: "Enter 1000 for one thousand kilograms or 1 for one kilogram.")
         } catch WeightValidationError.invalidWeight {
             errorMessage = String(localized: "Enter a valid weight in kilograms.")
         } catch {

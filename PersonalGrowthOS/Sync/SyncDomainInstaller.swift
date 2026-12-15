@@ -97,28 +97,28 @@ enum SyncDomainInstaller {
         _ = try prepare(d.importantDays.map { r in let model=try r.model();var p=try model.preferences();p.desktopVisible=false;model.preferencesData=try JSONEncoder().encode(p);return model }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.importantDay,$0.id) }, newOwner:{ key(.importantDay,$0.id) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
-        _ = try prepare(d.importantDayEntryLinks.map { r in try r.model() }, in:context, affected:affectedKeys,
+        _ = try prepare(d.importantDayEntryLinks.map { r in r.model() }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.importantDayEntryLink,$0.id) }, newOwner:{ key(.importantDayEntryLink,$0.id) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
-        _ = try prepare(d.importantDayTodoLinks.map { r in try r.model() }, in:context, affected:affectedKeys,
+        _ = try prepare(d.importantDayTodoLinks.map { r in r.model() }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.importantDayTodoLink,$0.id) }, newOwner:{ key(.importantDayTodoLink,$0.id) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
-        _ = try prepare(d.importantDayCovers.map { r in try r.model() }, in:context, affected:affectedKeys,
+        _ = try prepare(d.importantDayCovers.map { r in r.model() }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.importantDay,$0.dayID) }, newOwner:{ key(.importantDay,$0.dayID) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
         _ = try prepare(d.sleepRecords.map { r in try r.model() }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.sleepRecord,$0.id) }, newOwner:{ key(.sleepRecord,$0.id) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
-        _ = try prepare(d.sleepGoals.map { r in try r.model() }, in:context, affected:affectedKeys,
+        _ = try prepare(d.sleepGoals.map { r in r.model() }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.sleepGoal,$0.id) }, newOwner:{ key(.sleepGoal,$0.id) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
-        _ = try prepare(d.captureReceipts.map { r in try r.model() }, in:context, affected:affectedKeys,
+        _ = try prepare(d.captureReceipts.map { r in r.model() }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.captureReceipt,$0.id) }, newOwner:{ key(.captureReceipt,$0.id) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
-        _ = try prepare(d.investmentParticipants.map { r in try r.model() }, in:context, affected:affectedKeys,
+        _ = try prepare(d.investmentParticipants.map { r in r.model() }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.investmentParticipant,$0.id) }, newOwner:{ key(.investmentParticipant,$0.id) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
-        _ = try prepare(d.investmentActivities.map { r in try r.model() }, in:context, affected:affectedKeys,
+        _ = try prepare(d.investmentActivities.map { r in r.model() }, in:context, affected:affectedKeys,
             id: \.id, oldOwner:{ key(.investmentActivity,$0.id) }, newOwner:{ key(.investmentActivity,$0.id) }, copy:copy,
             unique:unique, updates:&updates, removals:&removals)
         _ = try prepare(d.investmentSessions.map { r in try r.model() }, in:context, affected:affectedKeys,
@@ -203,7 +203,7 @@ enum SyncDomainInstaller {
         a.periodEnd=b.periodEnd
     }
     private static func unique(_ row:Entry)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -220,7 +220,7 @@ enum SyncDomainInstaller {
         a.updatedAt=b.updatedAt
     }
     private static func unique(_ row:ImageMetadata)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -259,7 +259,7 @@ enum SyncDomainInstaller {
         a.updatedAt=b.updatedAt
     }
     private static func unique(_ row:Habit)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -274,7 +274,7 @@ enum SyncDomainInstaller {
         a.createdAt=b.createdAt
     }
     private static func unique(_ row:HabitLog)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -315,7 +315,7 @@ enum SyncDomainInstaller {
         a.originRawValue=b.originRawValue
     }
     private static func unique(_ row:HabitPlanRevision)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -328,7 +328,7 @@ enum SyncDomainInstaller {
         a.knownStatusRawValue=b.knownStatusRawValue
     }
     private static func unique(_ row:HabitLifecycleEvent)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -342,7 +342,7 @@ enum SyncDomainInstaller {
         a.completedAt=b.completedAt
     }
     private static func unique(_ row:Goal)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -353,7 +353,7 @@ enum SyncDomainInstaller {
         a.createdAt=b.createdAt
     }
     private static func unique(_ row:GoalLifecycleEvent)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -364,7 +364,7 @@ enum SyncDomainInstaller {
         a.updatedAt=b.updatedAt
     }
     private static func unique(_ row:WeightRecord)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -390,7 +390,7 @@ enum SyncDomainInstaller {
         a.encodedSource=b.encodedSource
     }
     private static func unique(_ row:EntryExternalSource)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -411,7 +411,7 @@ enum SyncDomainInstaller {
         a.updatedAt=b.updatedAt
     }
     private static func unique(_ row:EntryFollowUp)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -452,7 +452,7 @@ enum SyncDomainInstaller {
         a.afterValue=b.afterValue
     }
     private static func unique(_ row:TodoTaskEvent)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -462,7 +462,7 @@ enum SyncDomainInstaller {
         a.updatedAt=b.updatedAt
     }
     private static func unique(_ row:TodoList)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -482,7 +482,7 @@ enum SyncDomainInstaller {
         a.updatedAt=b.updatedAt
     }
     private static func unique(_ row:TodoSeries)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -509,7 +509,7 @@ enum SyncDomainInstaller {
         a.revision=b.revision
     }
     private static func unique(_ row:ImportantDay)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -590,7 +590,7 @@ enum SyncDomainInstaller {
         a.importedAt=b.importedAt
     }
     private static func unique(_ row:CaptureImportReceipt)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -601,7 +601,7 @@ enum SyncDomainInstaller {
         a.sortOrder=b.sortOrder
     }
     private static func unique(_ row:InvestmentParticipant)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -611,7 +611,7 @@ enum SyncDomainInstaller {
         a.isArchived=b.isArchived
     }
     private static func unique(_ row:InvestmentActivity)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -625,7 +625,7 @@ enum SyncDomainInstaller {
         a.revision=b.revision
     }
     private static func unique(_ row:InvestmentSession)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -634,7 +634,7 @@ enum SyncDomainInstaller {
         a.reminderChannelRawValue=b.reminderChannelRawValue
     }
     private static func unique(_ row:TodoSeriesPreferences)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -645,7 +645,7 @@ enum SyncDomainInstaller {
         a.isInstanceOverride=b.isInstanceOverride
     }
     private static func unique(_ row:TodoReminderIntent)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -654,7 +654,7 @@ enum SyncDomainInstaller {
         a.referenceRawValue=b.referenceRawValue
     }
     private static func unique(_ row:BodyReferenceSettings)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -670,7 +670,7 @@ enum SyncDomainInstaller {
         a.updatedAt=b.updatedAt
     }
     private static func unique(_ row:InvestmentOperation)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -678,7 +678,7 @@ enum SyncDomainInstaller {
         a.payload=b.payload
     }
     private static func unique(_ row:NetWorthItem)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 
@@ -686,7 +686,7 @@ enum SyncDomainInstaller {
         a.payload=b.payload
     }
     private static func unique(_ row:NetWorthSnapshot)->[String:AnyHashable] {
-        var result:[String:AnyHashable]=[:]
+        let result:[String:AnyHashable]=[:]
         return result
     }
 }

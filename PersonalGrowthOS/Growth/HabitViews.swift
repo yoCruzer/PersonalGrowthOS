@@ -2,7 +2,33 @@ import SwiftData
 import SwiftUI
 import UIKit
 
+enum GrowthModule: String, CaseIterable {
+    case habits, weight, sleep, investment, quietWins, netWorth, goals, days
+
+    var title: String {
+        switch self {
+        case .habits: String(localized: "Habits")
+        case .weight: String(localized: "Weight")
+        case .sleep: String(localized: "Sleep and Routine")
+        case .investment: String(localized: "Time investment")
+        case .quietWins: String(localized: "Quiet Wins")
+        case .netWorth: String(localized: "Household net worth")
+        case .goals: String(localized: "Goals and Flags")
+        case .days: String(localized: "Important Days")
+        }
+    }
+
+    static func order(_ stored: String) -> [Self] {
+        var seen = Set<Self>()
+        let saved = stored.split(separator: ",").compactMap { Self(rawValue: String($0)) }
+        return (saved + allCases).filter { seen.insert($0).inserted }
+    }
+}
+
 struct GrowthView: View {
+    @AppStorage("growthModuleOrder") private var moduleOrder = ""
+    @State private var arranging = false
+
     let mediaStore: MediaStore
     let thumbnailStore: ThumbnailStore
     var countClock: () -> (Date,TimeZone) = {(Date(),.current)}
@@ -22,62 +48,112 @@ struct GrowthView: View {
                     Button("Retry") { refreshCounts() }
                 }
             }
-            Section("Daily tracking") {
-                NavigationLink {
-                    HabitsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-                } label: {
-                    ModuleEntryRow(title: String(localized: "Habits"), subtitle: String(localized: "Small habits, day by day"),
-                        systemImage: "repeat", value: counts.map { String(localized: "\($0.habits) active habits") })
-                }.accessibilityIdentifier("growth-habits")
-                NavigationLink { WeightHistoryView() } label: {
-                    ModuleEntryRow(title: String(localized: "Weight"), subtitle: String(localized: "Record weight, see the trend"),
-                        systemImage: "scalemass", value: counts.map { String(localized: "\($0.weightDays) recorded days") })
-                }.accessibilityIdentifier("growth-weight")
-                NavigationLink {
-                    SleepHubView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-                } label: {
-                    ModuleEntryRow(title: String(localized: "Sleep and Routine"), subtitle: String(localized: "Recall last night, understand your routine"),
-                        systemImage: "moon.zzz", value: counts.map { String(localized: "\($0.sleepNights) recorded nights") })
-                }.accessibilityIdentifier("growth-sleep")
-                NavigationLink { InvestmentHubView() } label: {
-                    ModuleEntryRow(title: String(localized: "Time investment"), subtitle: String(localized: "Record effort, see it add up"),
-                        systemImage: "timer", value: counts.map { String(localized: "\($0.activities) activities") })
-                }.accessibilityIdentifier("growth-investment")
-            }
-            Section("Reviews and snapshots") {
-                NavigationLink {
-                    QuietWinsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-                } label: {
-                    ModuleEntryRow(title: String(localized: "Quiet Wins"), subtitle: String(localized: "Look at all you've done"), systemImage: "leaf")
-                }.accessibilityIdentifier("growth-quiet-wins")
-                NavigationLink { NetWorthHubView() } label: {
-                    ModuleEntryRow(title: String(localized: "Household net worth"), subtitle: String(localized: "Regular snapshots of your family's finances"),
-                        systemImage: "chart.line.uptrend.xyaxis", value: netWorthCount.map { $0 == 0 ? String(localized: "No snapshots yet") : String(localized: "\($0) snapshots") })
-                }.accessibilityIdentifier("growth-net-worth")
-            }
-            Section("Goals and milestones") {
-                NavigationLink {
-                    GoalsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-                } label: {
-                    ModuleEntryRow(title: String(localized: "Goals and Flags"), subtitle: String(localized: "Make room for what matters"),
-                        systemImage: "target", value: counts.map { String(localized: "\($0.goals) active goals") })
-                }.accessibilityIdentifier("growth-goals")
-                NavigationLink {
-                    ImportantDaysView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
-                } label: {
-                    ModuleEntryRow(title: String(localized: "Important Days"), subtitle: String(localized: "Remember anticipation and milestones"),
-                        systemImage: "calendar", value: counts.map { String(localized: "\($0.importantDays) days") })
-                }.accessibilityIdentifier("growth-important-days")
+            if moduleOrder.isEmpty {
+                Section("Daily tracking") {
+                    module(.habits)
+                    module(.weight)
+                    module(.sleep)
+                    module(.investment)
+                }
+                Section("Reviews and snapshots") {
+                    module(.quietWins)
+                    module(.netWorth)
+                }
+                Section("Goals and milestones") {
+                    module(.goals)
+                    module(.days)
+                }
+            } else {
+                ForEach(GrowthModule.order(moduleOrder), id: \.self) { module($0) }
             }
         }
         .listSectionSpacing(.compact)
         .navigationTitle("Growth").accessibilityIdentifier("growth-view")
+        .toolbar {
+            Button { arranging = true } label: {
+                Label("Reorder modules", systemImage: "arrow.up.arrow.down")
+            }.accessibilityIdentifier("growth-reorder")
+        }
+        .sheet(isPresented: $arranging) {
+            NavigationStack {
+                List {
+                    ForEach(GrowthModule.order(moduleOrder), id: \.self) { item in
+                        Text(item.title).accessibilityIdentifier("growth-sort-" + item.rawValue)
+                    }
+                    .onMove { source, destination in
+                        var modules = GrowthModule.order(moduleOrder)
+                        modules.move(fromOffsets: source, toOffset: destination)
+                        moduleOrder = modules.map(\.rawValue).joined(separator: ",")
+                    }
+                    Button("Restore default groups") { moduleOrder = "" }
+                        .disabled(moduleOrder.isEmpty)
+                }
+                .environment(\.editMode, .constant(.active))
+                .navigationTitle("Reorder modules")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Done") { arranging = false } }
+            }
+        }
         .onAppear { refreshCounts() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: RunLoop.main)) { notification in
             refreshCounts(changes: GrowthEntryCounts.changedEntities(notification))
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in refreshCounts() }
         .onChange(of: phase) { _, value in if value == .active { refreshCounts() } }
+    }
+
+    @ViewBuilder private func module(_ item: GrowthModule) -> some View {
+        switch item {
+        case .habits:
+            NavigationLink {
+                HabitsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+            } label: {
+                ModuleEntryRow(title: String(localized: "Habits"), subtitle: String(localized: "Small habits, day by day"),
+                    systemImage: "repeat", value: counts.map { String(localized: "\($0.habits) active habits") })
+            }.accessibilityIdentifier("growth-habits")
+        case .weight:
+            NavigationLink { WeightHistoryView() } label: {
+                ModuleEntryRow(title: String(localized: "Weight"), subtitle: String(localized: "Record weight, see the trend"),
+                    systemImage: "scalemass", value: counts.map { String(localized: "\($0.weightDays) recorded days") })
+            }.accessibilityIdentifier("growth-weight")
+        case .sleep:
+            NavigationLink {
+                SleepHubView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+            } label: {
+                ModuleEntryRow(title: String(localized: "Sleep and Routine"), subtitle: String(localized: "Recall last night, understand your routine"),
+                    systemImage: "moon.zzz", value: counts.map { String(localized: "\($0.sleepNights) recorded nights") })
+            }.accessibilityIdentifier("growth-sleep")
+        case .investment:
+            NavigationLink { InvestmentHubView() } label: {
+                ModuleEntryRow(title: String(localized: "Time investment"), subtitle: String(localized: "Record effort, see it add up"),
+                    systemImage: "timer", value: counts.map { String(localized: "\($0.activities) activities") })
+            }.accessibilityIdentifier("growth-investment")
+        case .quietWins:
+            NavigationLink {
+                QuietWinsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+            } label: {
+                ModuleEntryRow(title: String(localized: "Quiet Wins"), subtitle: String(localized: "Look at all you've done"), systemImage: "leaf")
+            }.accessibilityIdentifier("growth-quiet-wins")
+        case .netWorth:
+            NavigationLink { NetWorthHubView() } label: {
+                ModuleEntryRow(title: String(localized: "Household net worth"), subtitle: String(localized: "Regular snapshots of your family's finances"),
+                    systemImage: "chart.line.uptrend.xyaxis", value: netWorthCount.map { $0 == 0 ? String(localized: "No snapshots yet") : String(localized: "\($0) snapshots") })
+            }.accessibilityIdentifier("growth-net-worth")
+        case .goals:
+            NavigationLink {
+                GoalsView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+            } label: {
+                ModuleEntryRow(title: String(localized: "Goals and Flags"), subtitle: String(localized: "Make room for what matters"),
+                    systemImage: "target", value: counts.map { String(localized: "\($0.goals) active goals") })
+            }.accessibilityIdentifier("growth-goals")
+        case .days:
+            NavigationLink {
+                ImportantDaysView(mediaStore: mediaStore, thumbnailStore: thumbnailStore)
+            } label: {
+                ModuleEntryRow(title: String(localized: "Important Days"), subtitle: String(localized: "Remember anticipation and milestones"),
+                    systemImage: "calendar", value: counts.map { String(localized: "\($0.importantDays) days") })
+            }.accessibilityIdentifier("growth-important-days")
+        }
     }
 
     private func refreshCounts(changes: Set<String>? = nil) {
@@ -1247,6 +1323,19 @@ private struct HabitEditorView: View {
             : initialPlan.weekdays)
     }
 
+    @FocusState private var targetFocused: Bool
+    private struct Input: Equatable {
+        var name: String
+        var mode: HabitRecordingMode
+        var target: String
+        var goal: HabitGoalChoice
+        var days: Set<Int>
+    }
+    private var input: Input { Input(name: name, mode: recordingMode, target: dailyTarget, goal: goalChoice, days: selectedWeekdays) }
+    @State private var originalInput: Input?
+    @State private var confirmsDiscard = false
+    private var hasEdits: Bool { originalInput.map { $0 != input } ?? false }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -1271,6 +1360,7 @@ private struct HabitEditorView: View {
                     if needsTarget {
                         TextField(targetFieldLabel, text: $dailyTarget)
                             .keyboardType(.numberPad)
+                            .focused($targetFocused)
                             .accessibilityIdentifier("habit-daily-target")
                             .accessibilityLabel(targetFieldLabel)
                     }
@@ -1345,14 +1435,25 @@ private struct HabitEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if hasEdits { confirmsDiscard = true } else { dismiss() } }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItemGroup(placement: .confirmationAction) {
+                    if targetFocused {
+                        Button { targetFocused = false } label: {
+                            Image(systemName: "keyboard.chevron.compact.down")
+                        }.accessibilityLabel("Done")
+                    }
                     Button("Save") { save() }
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("habit-editor-save")
                 }
             }
+        }
+        .onAppear { if originalInput == nil { originalInput = input } }
+        .interactiveDismissDisabled(hasEdits)
+        .alert("Discard unsaved changes?", isPresented: $confirmsDiscard) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
         }
     }
 
@@ -1360,11 +1461,13 @@ private struct HabitEditorView: View {
         let target: Int?
         let trimmedTarget = dailyTarget.trimmingCharacters(in: .whitespacesAndNewlines)
         if needsTarget {
-            guard let value = Int(trimmedTarget), value > 0 else {
+            guard let value = Int(trimmedTarget.folding(options: .widthInsensitive, locale: .current)), value > 0 else {
+                targetFocused = true
                 errorMessage = String(localized: "Daily target must be a positive whole number.")
                 return
             }
             if let maximum = maximumOncePerDayTarget, value > maximum {
+                targetFocused = true
                 errorMessage = String.localizedStringWithFormat(
                     String(localized: "Target must be between 1 and %lld."),
                     maximum

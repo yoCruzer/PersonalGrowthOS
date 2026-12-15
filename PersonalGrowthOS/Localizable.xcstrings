@@ -1,6 +1,118 @@
 {
   "sourceLanguage": "en",
   "strings": {
+  "Use no more than 100 characters for this amount.": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Use no more than 100 characters for this amount."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "该金额不能超过 100 个字符。"
+        }
+      }
+    }
+  },
+  "Reorder modules": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Reorder modules"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "调整模块顺序"
+        }
+      }
+    }
+  },
+  "Restore default groups": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Restore default groups"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "恢复默认分组"
+        }
+      }
+    }
+  },
+  "Could not reopen your local draft.": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Could not reopen your local draft."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "无法打开本机草稿，请重试。"
+        }
+      }
+    }
+  },
+  "Draft changes could not be saved on this device.": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Draft changes could not be saved on this device."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "草稿更改未能保存到本机，请重试。"
+        }
+      }
+    }
+  },
+  "Enter a nonnegative amount with up to two decimal places, or leave it blank.": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Enter a nonnegative amount with up to two decimal places, or leave it blank."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "请输入非负金额，最多保留两位小数。金额未知可留空。"
+        }
+      }
+    }
+  },
+  "Enter 1000 for one thousand kilograms or 1 for one kilogram.": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Enter 1000 for one thousand kilograms or 1 for one kilogram."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "请确认体重。1 公斤请输入 1，1000 公斤请输入 1000。"
+        }
+      }
+    }
+  },
   "%lld h": {
     "localizations": {
       "en": {

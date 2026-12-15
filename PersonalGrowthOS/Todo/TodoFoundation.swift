@@ -134,6 +134,11 @@ final class TodoTaskSource {
 }
 
 struct TodoDraft: Equatable {
+    func requestsAuthorization(comparedTo original: TodoDraft) -> Bool {
+        remindAt != nil && (remindAt != original.remindAt ||
+            (reminderChannel ?? .notification) != (original.reminderChannel ?? .notification))
+    }
+
     var title = ""
     var notes = ""
     var isImportant = false

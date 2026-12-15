@@ -162,6 +162,11 @@ struct NetWorthSnapshotValue: Codable, Equatable, Identifiable {
     }
     mutating func finalize(locale: Locale = .current) throws {
         for index in items.indices {
+            // Keep the text while editing, but never publish a hidden, unconfirmed edit.
+            if !items[index].included, items[index].inputText != nil {
+                items[index].inputText = nil
+                items[index].state = items[index].cents == nil ? .unknown : .carriedForward
+            }
             if let text = items[index].inputText {
                 try items[index].enter(text, day: day, estimated: items[index].state == .estimated, locale: locale)
             }

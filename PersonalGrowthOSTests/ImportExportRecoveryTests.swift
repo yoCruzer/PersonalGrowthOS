@@ -3321,7 +3321,7 @@ private final class IntegrationRawRaceTrace: @unchecked Sendable {
         let exporting=Task {try await exporter.exportRetainedQuantityData()}
         await fulfillment(of:[frozen],timeout:5)
         let independent=Task.detached {
-            if trace.attempted.wait(timeout:.now()+6) == .success {
+            if await waitForProbe(trace.attempted, seconds: 6) {
                 trace.add("independent-probe-submitted")
                 Task { @MainActor in
                     trace.add("main-probe")
@@ -3335,7 +3335,7 @@ private final class IntegrationRawRaceTrace: @unchecked Sendable {
                     } catch {XCTFail("Unexpected read failure: \(error)")}
                     probe.fulfill();trace.probed.signal()
                 }
-                if trace.probed.wait(timeout:.now()+2) != .success {trace.add("probe-failsafe-timeout")}
+                if !(await waitForProbe(trace.probed, seconds: 2)) {trace.add("probe-failsafe-timeout")}
             } else {trace.add("no-production-save-entry")}
             trace.release()
         }
@@ -3477,10 +3477,10 @@ private final class IntegrationRawRaceTrace: @unchecked Sendable {
         let exporting=Task {try await exporter.exportRetainedQuantityData()}
         await fulfillment(of:[frozen],timeout:5)
         let independent=Task.detached {
-            if trace.attempted.wait(timeout:.now()+6) == .success {
+            if await waitForProbe(trace.attempted, seconds: 6) {
                 trace.add("independent-probe-submitted")
                 Task { @MainActor in trace.add("main-probe");probe.fulfill();trace.probed.signal() }
-                if trace.probed.wait(timeout:.now()+2) != .success {trace.add("probe-failsafe-timeout")}
+                if !(await waitForProbe(trace.probed, seconds: 2)) {trace.add("probe-failsafe-timeout")}
             } else {trace.add("no-observe-entry")}
             trace.release()
         }
@@ -4167,6 +4167,16 @@ private final class TerminalRecheckOldF1Service {
                 XCTAssertEqual(channel == .alarm ? alarms.pending.count:notifications.pending.count,1)
                 XCTAssertEqual(try TodoTaskService(context:ModelContext(cold)).task(id:a).state,skipped ? .canceled:.completed)
             }
+        }
+    }
+}
+
+
+// Run the blocking probe on a Dispatch thread, outside Swift's cooperative pool.
+private func waitForProbe(_ semaphore: DispatchSemaphore, seconds: Int) async -> Bool {
+    await withCheckedContinuation { continuation in
+        DispatchQueue.global(qos: .userInitiated).async {
+            continuation.resume(returning: semaphore.wait(timeout: .now() + .seconds(seconds)) == .success)
         }
     }
 }

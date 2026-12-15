@@ -4071,3 +4071,135 @@ extension AppLaunchSmokeTests {
         readabilityShot(app, "sleep-introduction-dismissed-and-entry-still-opens")
     }
 }
+
+extension AppLaunchSmokeTests {
+    func testAuditDraftRelaunch() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let record = app.buttons["Record"]
+        let draft = app.textViews["capture-body"]
+        XCTAssertTrue(record.waitForExistence(timeout:10))
+        record.tap()
+        draft.tap()
+        draft.typeText("Unfinished note")
+        app.tabBars.buttons["Today"].tap()
+        record.tap()
+        XCTAssertEqual(draft.value as? String,"Unfinished note")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.terminate()
+        app.launchArguments.removeAll {$0 == "-PGOSResetData"}
+        app.launch()
+        XCTAssertTrue(record.waitForExistence(timeout:10))
+        record.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout:5))
+        XCTAssertEqual(draft.value as? String,"Unfinished note")
+        let restored = XCTAttachment(screenshot: app.screenshot())
+        restored.name = "Restored local draft"
+        restored.lifetime = .keepAlways
+        add(restored)
+        app.buttons["record-discard"].tap()
+        app.buttons["Keep Editing"].tap()
+        XCTAssertEqual(draft.value as? String, "Unfinished note")
+        app.buttons["record-discard"].tap()
+        app.buttons["Discard"].tap()
+        XCTAssertEqual(draft.value as? String, "")
+        app.terminate()
+        app.launch()
+        record.tap()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertEqual(draft.value as? String, "")
+    }
+
+    func testAuditGoalSwipe() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.tabBars.buttons["Growth"].tap()
+        readabilityReveal(app.buttons["growth-goals"], app)
+        app.buttons["growth-goals"].tap()
+        let title = app.textFields["new-goal-title"]
+        title.tap()
+        title.typeText("Device Goal")
+        app.buttons["add-goal"].tap()
+        app.keyboards.buttons["return"].tap()
+        app.tabBars.buttons["Today"].tap()
+        app.buttons["today-goal-device goal"].tap()
+        app.buttons["goal-edit"].tap()
+        let editor = app.textFields["goal-editor-title"]
+        editor.tap()
+        editor.typeText(" Edited")
+        XCTAssertEqual(editor.value as? String,"Device Goal Edited")
+        app.navigationBars["Edit Goal"].swipeDown()
+        XCTAssertFalse(editor.waitForNonExistence(timeout: 1))
+        app.buttons["Cancel"].tap()
+        app.buttons["Keep Editing"].tap()
+        XCTAssertEqual(editor.value as? String, "Device Goal Edited")
+        app.buttons["goal-editor-save"].tap()
+        XCTAssertTrue(app.navigationBars["Device Goal Edited"].waitForExistence(timeout: 5))
+    }
+}
+
+extension AppLaunchSmokeTests {
+    func testGrowthReorderAndRestoreGroups() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        app.tabBars.buttons["成长"].tap()
+        let reorder = app.buttons["growth-reorder"]
+        reorder.tap()
+        let reset = app.buttons["恢复默认分组"]
+        if reset.isHittable && reset.isEnabled { reset.tap() }
+        let first = app.staticTexts["growth-sort-habits"]
+        let second = app.staticTexts["growth-sort-weight"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        let image = XCTAttachment(screenshot: app.screenshot())
+        image.name = "Growth-order"
+        image.lifetime = .keepAlways
+        add(image)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: app.frame.width - 42, dy: second.frame.midY))
+            .press(forDuration: 0.6, thenDragTo: origin.withOffset(CGVector(dx: app.frame.width - 42, dy: first.frame.minY + 2)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        XCTAssertLessThan(second.frame.midY, first.frame.midY)
+        app.buttons["完成"].tap()
+        app.terminate()
+        app.launchArguments.removeAll { $0 == "-PGOSResetData" }
+        app.launch()
+        app.tabBars.buttons["成长"].tap()
+        XCTAssertLessThan(app.buttons["growth-weight"].frame.midY, app.buttons["growth-habits"].frame.midY)
+        reorder.tap()
+        for _ in 0..<3 where !reset.isHittable { app.swipeUp() }
+        reset.tap()
+        app.buttons["完成"].tap()
+        XCTAssertLessThan(app.buttons["growth-habits"].frame.midY, app.buttons["growth-weight"].frame.midY)
+    }
+}
+
+extension AppLaunchSmokeTests {
+    func testHabitAndWeightConfirmDiscard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-PGOSUITesting", "-PGOSResetData", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        func protect(_ field: XCUIElement, text: String) {
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.tap()
+            field.typeText(text)
+            app.buttons["Cancel"].tap()
+            app.buttons["Keep Editing"].tap()
+            XCTAssertEqual(field.value as? String, text)
+            app.buttons["Cancel"].tap()
+            app.buttons["Discard"].tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        }
+        app.buttons["today-weight"].tap()
+        app.buttons["add-weight"].tap()
+        protect(app.textFields["weight-editor-value"], text: "65.5")
+        app.tabBars.buttons["Growth"].tap()
+        app.buttons["growth-habits"].tap()
+        app.buttons["add-habit"].tap()
+        protect(app.textFields["habit-editor-name"], text: "Daily walk")
+    }
+}

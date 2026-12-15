@@ -228,3 +228,25 @@ final class NetWorthUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["net-worth-main"].label,"110,000.00");XCTAssertTrue(app.staticTexts["2026-09-30"].exists)
     }
 }
+
+extension NetWorthUITests {
+    func testExcludedAmountCannotBlockConfirmation() {
+        let app = launch(["-PGOSNetWorthFixture", "-PGOSNetWorthSingle", "-PGOSNetWorthOneItem"])
+        open(app)
+        app.buttons["net-worth-record"].tap()
+        let field = app.textFields["net-worth-amount-0"]
+        reveal(field, app)
+        field.tap()
+        field.typeText("12.")
+        let save = app.navigationBars.firstMatch.buttons["Save"]
+        save.tap()
+        XCTAssertTrue(app.staticTexts["net-worth-invalid-amount"].waitForExistence(timeout: 4))
+        shot(app, "Invalid amount")
+        app.buttons["net-worth-dismiss-keyboard"].tap()
+        let toggle = app.switches["Include in this snapshot"]
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 4))
+        save.tap()
+        XCTAssertTrue(app.staticTexts["net-worth-main"].waitForExistence(timeout: 5))
+    }
+}

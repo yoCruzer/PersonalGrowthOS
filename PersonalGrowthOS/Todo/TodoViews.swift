@@ -438,7 +438,7 @@ struct TodoEditorView: View {
             }
             reminders.reportSavedTask(saved, affectedOpenSuccessor: affectedOpenSuccessor)
             let channel=draft.reminderChannel ?? .notification
-            let ask=draft.remindAt != nil
+            let ask = draft.requestsAuthorization(comparedTo: initialDraft)
             Task {await reminders.reconcile(context:context,requestPermission:ask && channel == .notification,requestAlarmPermission:ask && channel == .alarm)}
             error = nil
             if another {

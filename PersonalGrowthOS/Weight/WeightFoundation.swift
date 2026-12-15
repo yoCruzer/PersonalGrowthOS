@@ -37,6 +37,7 @@ final class WeightRecord {
 }
 
 enum WeightValidationError: Error, Equatable {
+    case ambiguousSeparator
     case invalidWeight
     case missingRecord
 }
@@ -52,7 +53,16 @@ enum WeightRules {
         return locale.decimalSeparator == "," ? text.replacingOccurrences(of:".",with:",") : text
     }
 
-    static func kilograms(from input: String) throws -> Double {
+    static func kilograms(from text: String, locale: Locale = .current) throws -> Double {
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: .widthInsensitive, locale: locale)
+        // Reject an ambiguous grouping only if the grouped integer is also in range.
+        let parts = input.split(separator: ",", omittingEmptySubsequences: false)
+        if locale.decimalSeparator != ",", parts.count == 2, parts[1].count == 3,
+           let whole = Int(parts[0]), whole > 0, let grouped = Int(parts.joined()),
+           Double(grouped) <= maximumKilograms {
+            throw WeightValidationError.ambiguousSeparator
+        }
         guard let value = Double(input.replacingOccurrences(of: ",", with: ".")) else {
             throw WeightValidationError.invalidWeight
         }

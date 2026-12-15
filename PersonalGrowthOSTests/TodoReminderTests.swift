@@ -808,3 +808,47 @@ extension TodoReminderTests {
         }
     }
 }
+
+import SwiftUI
+import UIKit
+extension TodoReminderTests {
+    func testAuditUnchangedReminder() async throws {
+        let c = try PersistenceContainerFactory.makeInMemory()
+        let client = TodoNotificationStub()
+        client.authorization = .notDetermined
+        let coordinator = TodoReminderCoordinator(client:client,sleepPreferences:{.init()})
+        let task = try TodoTaskService(context:c.mainContext).create(TodoDraft(title:"test",remindAt:Date().addingTimeInterval(3600)))
+        await coordinator.reconcile(context:c.mainContext)
+        XCTAssertEqual(client.permissionCalls,0)
+        let saved=expectation(description:"save")
+        let scene=try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap {$0 as? UIWindowScene}.first)
+        let window=UIWindow(windowScene:scene)
+        window.frame=scene.screen.bounds
+        TodoEditorInteractionProbe.loaded={_,save in TodoEditorInteractionProbe.loaded=nil; save(false)}
+        window.rootViewController=UIHostingController(rootView:TodoEditorView(task:task) {_ in saved.fulfill()}.modelContainer(c).environment(coordinator))
+        window.makeKeyAndVisible()
+        defer { TodoEditorInteractionProbe.loaded=nil; window.isHidden=true;window.rootViewController=nil }
+        await fulfillment(of:[saved],timeout:5)
+        try await Task.sleep(for:.seconds(1))
+        XCTAssertEqual(coordinator.status(for: task), .permissionRequired)
+        XCTAssertEqual(client.permissionCalls,0)
+    }
+    func testReminderAuthorizationRequiresNewIntent() {
+        let task = TodoDraft(title: "A", remindAt: Date())
+        var edit = task
+        edit.title = "B"
+        XCTAssertFalse(edit.requestsAuthorization(comparedTo: task))
+        edit.reminderChannel = .alarm
+        XCTAssertTrue(edit.requestsAuthorization(comparedTo: task))
+        edit.remindAt = nil
+        XCTAssertFalse(edit.requestsAuthorization(comparedTo: task))
+        var day = ImportantDayPreferences()
+        day.reminderOffsets = [0]
+        XCTAssertTrue(day.requestsAuthorization(comparedTo: .init()))
+        var changed = day
+        changed.desktopVisible = true
+        XCTAssertFalse(changed.requestsAuthorization(comparedTo: day))
+        changed.reminderMinutes += 1
+        XCTAssertTrue(changed.requestsAuthorization(comparedTo: day))
+    }
+}

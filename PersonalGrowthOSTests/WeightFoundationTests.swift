@@ -526,3 +526,13 @@ extension WeightFoundationTests {
         }
     }
 }
+
+extension WeightFoundationTests {
+    func testWeightWidthAndAmbiguousGrouping() throws {
+        XCTAssertEqual(try WeightRules.kilograms(from: "65,5"), 65.5)
+        XCTAssertEqual(try WeightRules.kilograms(from: "６５．５"), 65.5)
+        XCTAssertThrowsError(try WeightRules.kilograms(from: "1,000", locale: Locale(identifier: "zh_CN")))
+        XCTAssertEqual(try WeightRules.kilograms(from: "1,000", locale: Locale(identifier: "de_DE")), 1)
+        XCTAssertEqual(try WeightRules.kilograms(from: "1000"), 1000)
+    }
+}
